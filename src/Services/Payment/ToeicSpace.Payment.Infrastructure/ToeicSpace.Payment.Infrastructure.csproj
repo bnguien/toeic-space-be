@@ -1,6 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="../../../BuildingBlocks/ToeicSpace.BuildingBlocks.Messaging/ToeicSpace.BuildingBlocks.Messaging.csproj" />
+    <Compile Include="../../../BuildingBlocks/NotificationOutbox/NotificationOutbox.cs" Link="Messaging/NotificationOutbox.cs" />
     <ProjectReference Include="..\ToeicSpace.Payment.Application\ToeicSpace.Payment.Application.csproj" />
     <ProjectReference Include="..\ToeicSpace.Payment.Domain\ToeicSpace.Payment.Domain.csproj" />
     <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />

@@ -61,6 +61,14 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
                 ? Math.Max(1, user.Version)
                 : entry.Property(x => x.Version).OriginalValue + 1;
 
+            // Active accounts can sign in and view their notification. Synchronization snapshots
+            // do not emit this event. Keep the event in the same transaction as the new account.
+            if (entry.State == EntityState.Added && user.Status == UserStatus.Active &&
+                user.DeletedAt is null && OutboxMessages.Local.All(message => message.Id != user.Id))
+            {
+                EnqueueIntegrationEvent(new ActiveAccountCreatedIntegrationEvent(user.Id, user.CreatedAt));
+            }
+
             var deleted = entry.State == EntityState.Deleted || user.DeletedAt is not null;
             EnqueueIntegrationEvent(new TeacherChangedIntegrationEvent(
                 user.Id, user.FullName, user.Email, user.AvatarUrl,
