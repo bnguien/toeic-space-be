@@ -1,3 +1,4 @@
+using ToeicSpace.BuildingBlocks.NotificationOutbox;
 using ToeicSpace.Payment.Domain.Exceptions;
 using ToeicSpace.Payment.Domain.Entities;
 using ToeicSpace.Payment.Domain.Enums;
@@ -61,6 +62,7 @@ public sealed class CouponReservationRepository(PaymentDbContext db)
         if (order.FinalAmount == 0)
         {
             order.Status = OrderStatus.Paid;
+            PendingNotification.Queue(db, "PaymentSucceeded", order.Id, [order.UserId], order.OrderCode, order.Id);
             order.PaidAt = DateTime.UtcNow;
             order.Fulfillment = FulfillmentStatus.Pending;
             order.NextAttemptAt = DateTime.UtcNow;

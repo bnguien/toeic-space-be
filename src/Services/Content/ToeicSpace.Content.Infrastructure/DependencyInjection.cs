@@ -1,3 +1,5 @@
+using ToeicSpace.BuildingBlocks.NotificationOutbox;
+using ToeicSpace.BuildingBlocks.Messaging.MassTransit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +33,8 @@ public static class DependencyInjection
     {
         var connection = configuration.GetConnectionString("ContentDatabase")
             ?? throw new InvalidOperationException("ContentDatabase connection string is required.");
+        services.AddMessagingBus(configuration);
+        services.AddHostedService<NotificationDispatcher<ContentDbContext>>();
         services.AddDbContext<ContentDbContext>(options => options.UseMySql(connection,
             new MySqlServerVersion(new Version(8, 4, 0))));
         services.AddScoped<ICourseRepository, CourseRepository>();

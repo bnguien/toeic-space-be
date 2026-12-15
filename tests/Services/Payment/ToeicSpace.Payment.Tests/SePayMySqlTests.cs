@@ -47,6 +47,8 @@ public sealed class SePayMySqlTests
         await processor.ProcessAsync(verified, default);
         await db.Entry(order).ReloadAsync();
         Assert.Equal(OrderStatus.Paid, order.Status);
+        Assert.Single(await db.Database.SqlQuery<string>(
+            $"SELECT Payload AS Value FROM NotificationOutbox WHERE Id = {order.Id}").ToListAsync());
         Assert.Equal(FulfillmentStatus.Pending, order.Fulfillment);
         Assert.Single(await db.Transactions.Where(x => x.SePayId == verified.Id).ToListAsync());
         Assert.Equal(TransactionStatus.Matched, (await db.Transactions.SingleAsync(x => x.SePayId == verified.Id)).Status);

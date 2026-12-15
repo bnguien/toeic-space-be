@@ -29,10 +29,11 @@ SERVICES = {
     "identity": ("src/Services/Identity/ToeicSpace.Identity.API", 5086, "IDENTITY", "IdentityDatabase"),
     "assessment": ("src/Services/Assessment/ToeicSpace.Assessment.API", 5237, "ASSESSMENT", "AssessmentDatabase"),
     "classroom": ("src/Services/Classroom/ToeicSpace.Classroom.API", 5027, "CLASSROOM", "ClassroomDatabase"),
+    "notification": ("src/Services/Notification/ToeicSpace.Notification.API", 5220, "NOTIFICATION", "NotificationDatabase"),
     "content": ("src/Services/Content/ToeicSpace.Content.API", 5218, "CONTENT", "ContentDatabase"),
 }
 # services without user-secrets: their connection string can only come from .env (local MySQL on localhost)
-DB_FROM_ENV = {"classroom", "content"}
+DB_FROM_ENV = {"classroom", "content", "notification"}
 LINE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$")
 
 
@@ -94,9 +95,10 @@ def settings_for(service: str, env: dict[str, str], *, db_from_env: bool) -> dic
         "Jwt__Audience": pick("JWT_AUDIENCE"),
         "ForwardedHeaders__KnownNetworks__0": pick("TRUSTED_PROXY_NETWORK"),
     }
-    if service in ("identity", "assessment", "classroom") and pick("RABBITMQ_USER"):
+    if service in ("identity", "assessment", "classroom", "content", "notification") and pick("RABBITMQ_USER"):
         out |= {
             "RabbitMQ__Host": "localhost",
+            "RabbitMQ__VirtualHost": pick("RABBITMQ_VHOST", "/"),
             "RabbitMQ__Username": pick("RABBITMQ_USER"),
             "RabbitMQ__Password": pick("RABBITMQ_PASSWORD"),
         }
@@ -149,7 +151,7 @@ def settings_for(service: str, env: dict[str, str], *, db_from_env: bool) -> dic
             f"Server=localhost;Port={pick(f'{prefix}_DB_PORT', '3306')};Database={pick(f'{prefix}_DB_NAME')};"
             f"User={pick(f'{prefix}_DB_USER')};Password={pick(f'{prefix}_DB_PASSWORD')};"
         )
-    elif service in DB_FROM_ENV and pick("ConnectionStrings__IdentityDatabase"):
+    elif service in {"classroom", "content"} and pick("ConnectionStrings__IdentityDatabase"):
         # same local MySQL server as Identity, the service's own database (names of .env.example)
         out[f"ConnectionStrings__{db_key}"] = re.sub(
             r"(?i)(database=)[^;]*",

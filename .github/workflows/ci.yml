@@ -50,6 +50,82 @@ jobs:
         env:
           ConnectionStrings__AssessmentDatabase: "Server=127.0.0.1;Port=3307;Database=toeic_space_assessment;User=root;Password=ci_test_password;"
 
+      - name: Validate Notification migrations
+        env:
+          ConnectionStrings__NotificationDatabase: Server=localhost;Database=toeic_space_ci_notification;User=ci_notify;
+        run: >
+          dotnet ef migrations script --idempotent --configuration Release --no-build
+          --project src/Services/Notification/ToeicSpace.Notification.Infrastructure
+          --startup-project src/Services/Notification/ToeicSpace.Notification.Infrastructure
+          --output ./artifacts/notification_migration_validation.sql
+
+  notification-integration:
+    name: Notification integration (MySQL and RabbitMQ)
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd="redis-cli ping" --health-interval=5s --health-timeout=3s --health-retries=10
+    env:
+      NOTIFICATION_TEST_REDIS: localhost:6379
+      NOTIFICATION_TEST_RABBITMQ_HOST: 127.0.0.1
+      NOTIFICATION_TEST_RABBITMQ_USER: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Start isolated Notification test services
+        shell: bash
+        run: |
+          set -euo pipefail
+          export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 32)"
+          export MYSQL_PASSWORD="$(openssl rand -hex 32)"
+          export RABBITMQ_DEFAULT_PASS="$(openssl rand -hex 32)"
+          for value in "$MYSQL_ROOT_PASSWORD" "$MYSQL_PASSWORD" "$RABBITMQ_DEFAULT_PASS"; do
+            echo "::add-mask::$value"
+          done
+          docker run -d --name notification-ci-mysql -p 127.0.0.1:3306:3306 \
+            -e MYSQL_ROOT_PASSWORD -e MYSQL_PASSWORD -e MYSQL_USER=ci_notify \
+            -e MYSQL_DATABASE=toeic_space_ci_notification \
+            --health-cmd='MYSQL_PWD="$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u ci_notify toeic_space_ci_notification -e "SELECT 1"' \
+            --health-interval=5s --health-timeout=5s --health-retries=15 mysql:8.4
+          docker run -d --name notification-ci-rabbit -p 127.0.0.1:5672:5672 \
+            -e RABBITMQ_DEFAULT_USER=ci -e RABBITMQ_DEFAULT_PASS \
+            --health-cmd='rabbitmq-diagnostics -q ping' \
+            --health-interval=5s --health-timeout=5s --health-retries=15 rabbitmq:4-management
+          for container in notification-ci-mysql notification-ci-rabbit; do
+            for attempt in {1..30}; do
+              state=$(docker inspect -f '{{.State.Health.Status}}' "$container")
+              [[ "$state" == healthy ]] && break
+              [[ "$state" == unhealthy ]] && break
+              sleep 5
+            done
+            if [[ "$state" != healthy ]]; then
+              echo "::error::$container failed its health check"
+              exit 1
+            fi
+          done
+          echo "NOTIFICATION_TEST_MYSQL=Server=127.0.0.1;Database=toeic_space_ci_notification;User=ci_notify;Password=$MYSQL_PASSWORD;" >> "$GITHUB_ENV"
+          echo "NOTIFICATION_TEST_RABBITMQ_PASSWORD=$RABBITMQ_DEFAULT_PASS" >> "$GITHUB_ENV"
+      - name: Run Notification tests
+        env:
+          NOTIFICATION_TEST_REDIS_CONTAINER: ${{ job.services.redis.id }}
+        run: >
+          dotnet test tests/Services/Notification/ToeicSpace.Notification.Tests --configuration Release
+          --logger trx --results-directory artifacts/tests/notification
+      - name: Remove Notification test containers
+        if: always()
+        run: docker rm -fv notification-ci-mysql notification-ci-rabbit || true
+      - name: Upload Notification test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: notification-test-results
+          path: artifacts/tests/notification/
+
   docker-lint-and-build:
     name: Validate Docker Images
     runs-on: ubuntu-latest
@@ -85,3 +161,11 @@ jobs:
           file: src/ApiGateways/ToeicSpace.ApiGateway/Dockerfile
           push: false
           tags: toeicspace/api-gateway:ci-test
+
+      - name: Build Notification API Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: src/Services/Notification/ToeicSpace.Notification.API/Dockerfile
+          push: false
+          tags: toeicspace/notification-api:ci-test

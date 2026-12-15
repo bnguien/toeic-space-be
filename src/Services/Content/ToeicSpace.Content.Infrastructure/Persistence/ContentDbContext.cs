@@ -1,9 +1,10 @@
+using ToeicSpace.BuildingBlocks.NotificationOutbox;
 using Microsoft.EntityFrameworkCore;
 using ToeicSpace.Content.Domain.Entities;
 
 namespace ToeicSpace.Content.Infrastructure.Persistence;
 
-public sealed class ContentDbContext(DbContextOptions<ContentDbContext> options) : DbContext(options)
+public sealed partial class ContentDbContext(DbContextOptions<ContentDbContext> options) : DbContext(options)
 {
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<CoursePromotion> CoursePromotions => Set<CoursePromotion>();
@@ -48,6 +49,7 @@ public sealed class ContentDbContext(DbContextOptions<ContentDbContext> options)
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        PendingNotification.Configure(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ContentDbContext).Assembly);
         base.OnModelCreating(modelBuilder);
     }

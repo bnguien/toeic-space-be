@@ -1,3 +1,5 @@
+using ToeicSpace.BuildingBlocks.NotificationOutbox;
+using ToeicSpace.BuildingBlocks.Messaging.MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +20,8 @@ public static class DependencyInjection
     {
         var connection = config.GetConnectionString("PaymentDatabase")
             ?? throw new InvalidOperationException("PaymentDatabase connection string is required.");
+        services.AddMessagingBus(config);
+        services.AddHostedService<NotificationDispatcher<PaymentDbContext>>();
         services.AddDbContext<PaymentDbContext>(options =>
             options.UseMySql(connection, new MySqlServerVersion(new Version(8, 4, 0))));
         services.AddScoped<ICouponService, CouponService>();

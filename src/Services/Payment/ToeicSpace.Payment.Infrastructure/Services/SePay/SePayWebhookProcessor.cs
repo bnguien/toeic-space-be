@@ -1,3 +1,4 @@
+using ToeicSpace.BuildingBlocks.NotificationOutbox;
 using ToeicSpace.Payment.Application.DTOs.SePay;
 using ToeicSpace.Payment.Application.Interfaces.Services;
 using ToeicSpace.Payment.Domain.Exceptions;
@@ -63,6 +64,7 @@ public sealed partial class SePayWebhookProcessor(PaymentDbContext db, CouponRes
         {
             await reservations.SettleWithinTransactionAsync(order.Id, true, ct);
             order.Status = OrderStatus.Paid;
+            PendingNotification.Queue(db, "PaymentSucceeded", order.Id, [order.UserId], order.OrderCode, order.Id);
             order.PaidAt = at;
             order.ReleasePending = false;
             if (order.DiscountSource == OrderDiscountSource.Promotion) order.PromotionConfirmPending = true;
