@@ -1,3 +1,4 @@
+using ToeicSpace.Content.API.Contracts;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -5,19 +6,13 @@ using ToeicSpace.BuildingBlocks.Security.Jwt;
 using ToeicSpace.Content.Application.DTOs.Lessons;
 using ToeicSpace.Content.Application.Features.Lessons.Commands.ConfirmLessonUpload;
 using ToeicSpace.Content.Application.Features.Lessons.Commands.PresignLessonUpload;
-using ToeicSpace.Content.Domain.Enums;
 using ToeicSpace.Content.Domain.Exceptions;
 
 namespace ToeicSpace.Content.API.Controllers;
 
-public sealed record PresignLessonMediaRequest(LessonUploadKind Kind, string FileName,
-    string ContentType, long SizeBytes);
-public sealed record ConfirmLessonMediaRequest(string Key);
-public sealed record PresignLessonMediaBatchRequest(IReadOnlyList<ToeicSpace.Content.Application.DTOs.Lessons.LessonUploadRequest> Files);
-public sealed record ConfirmLessonMediaBatchRequest(IReadOnlyList<string> Keys);
-
 [ApiController]
 [Route("api/v1/uploads/lessons")]
+[Route("api/v1/uploads/media")]
 [Authorize(Policy = "Admin")]
 public sealed class LessonUploadsController(ISender sender) : ControllerBase
 {

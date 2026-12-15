@@ -7,7 +7,7 @@ namespace ToeicSpace.Classroom.Infrastructure.Persistence;
 
 public sealed partial class ClassroomDbContext
 {
-    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    private async Task QueueLegacyNotificationsAsync(CancellationToken cancellationToken)
     {
         var enrollments = ChangeTracker.Entries<ClassEnrollment>()
             .Where(e => e.State == EntityState.Added && e.Entity.Status == EnrollmentStatus.Active &&
@@ -33,12 +33,11 @@ public sealed partial class ClassroomDbContext
             var name = (await Classes.FindAsync([id], cancellationToken))?.Name ?? "của bạn";
             var students = enrollments.Where(e => e.ClassId == id).Select(e => e.StudentId);
             PendingNotification.Queue(this, "ClassEnrolled", id, students, name);
-            if (!changed.Contains(id)) continue;
+            if (PublishPosts || !changed.Contains(id)) continue;
             var recipients = await ClassEnrollments.Where(e => e.ClassId == id &&
                 e.Status == EnrollmentStatus.Active && e.WithdrawnAt == null)
                 .Select(e => e.StudentId).ToListAsync(cancellationToken);
             PendingNotification.Queue(this, "ScheduleChanged", id, recipients, name);
         }
-        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 }

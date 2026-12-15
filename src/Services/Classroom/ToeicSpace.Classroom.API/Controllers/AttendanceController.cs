@@ -1,4 +1,5 @@
-using ToeicSpace.Classroom.Domain.Enums;
+using ToeicSpace.Classroom.API.Contracts.Attendance;
+using ToeicSpace.Classroom.API.Security;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,12 +12,11 @@ using ToeicSpace.Classroom.Application.Features.Attendance.Queries.GetAttendance
 using ToeicSpace.Classroom.Application.Features.Attendance.Queries.GetAttendanceRoster;
 using ToeicSpace.Classroom.Application.Features.Attendance.Queries.GetAttendanceAudit;
 using ToeicSpace.Classroom.Application.Features.Attendance.Queries.GetMyAttendance;
-using ToeicSpace.Classroom.Domain.Entities;
 
 namespace ToeicSpace.Classroom.API.Controllers;
 
 [ApiController]
-[Authorize(Roles = "Admin,Teacher")]
+[Authorize(Policy = AuthorizationPolicies.AttendanceManage)]
 [Route("api/v1/class-sessions/{sessionId:guid}/attendance")]
 public sealed class AttendanceController(ISender sender) : ControllerBase
 {
@@ -24,18 +24,16 @@ public sealed class AttendanceController(ISender sender) : ControllerBase
     private string Role => User.IsInRole("Admin") ? "Admin" : "Teacher";
 
     [HttpGet]
-    public Task<object> Records(Guid sessionId, CancellationToken ct) =>
+    public Task<IReadOnlyList<AttendanceRecordDto>> Records(Guid sessionId, CancellationToken ct) =>
         sender.Send(new GetAttendanceQuery(sessionId, Actor, Role), ct);
 
     [HttpGet("roster")]
-    public Task<object> Roster(Guid sessionId, [FromQuery] string? search, CancellationToken ct) =>
+    public Task<IReadOnlyList<AttendanceRosterEntryDto>> Roster(Guid sessionId, [FromQuery] string? search, CancellationToken ct) =>
         sender.Send(new GetAttendanceRosterQuery(sessionId, Actor, Role, search), ct);
 
-    [HttpGet("audit"), Authorize(Policy = "Admin")]
-    public Task<object> Audit(Guid sessionId, CancellationToken ct) =>
+    [HttpGet("audit"), Authorize(Policy = AuthorizationPolicies.AttendanceAudit)]
+    public Task<IReadOnlyList<AttendanceAuditDto>> Audit(Guid sessionId, CancellationToken ct) =>
         sender.Send(new GetAttendanceAuditQuery(sessionId, Actor, Role), ct);
-
-    public sealed record Entry(AttendanceStatus Status, string? Note);
 
     [HttpPut("{studentId:guid}")]
     public async Task<IActionResult> Record(Guid sessionId, Guid studentId, Entry body, CancellationToken ct)
@@ -59,10 +57,10 @@ public sealed class AttendanceController(ISender sender) : ControllerBase
     }
 }
 
-[ApiController, Authorize(Roles = "User"), Route("api/v1/students/me/attendance")]
+[ApiController, Authorize(Policy = AuthorizationPolicies.AttendanceReadOwn), Route("api/v1/students/me/attendance")]
 public sealed class StudentAttendanceController(ISender sender) : ControllerBase
 {
     [HttpGet]
-    public Task<object> History(CancellationToken ct) =>
+    public Task<IReadOnlyList<AttendanceRecordDto>> History(CancellationToken ct) =>
         sender.Send(new GetMyAttendanceQuery(Guid.Parse(User.FindFirst(AccessTokenDefaults.SubjectClaim)!.Value)), ct);
 }

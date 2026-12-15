@@ -1,3 +1,4 @@
+using ToeicSpace.Classroom.API.Security;
 using ToeicSpace.Classroom.Application.Common.Pagination;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -15,6 +16,8 @@ using ToeicSpace.Classroom.Application.Features.Classes.Commands.RestoreDeletedC
 using ToeicSpace.Classroom.Application.Features.Classes.Commands.RestoreArchivedClass;
 using ToeicSpace.Classroom.Application.Features.Classes.Commands.UnassignTeacher;
 using ToeicSpace.Classroom.Application.Features.Classes.Commands.UpdateClass;
+using ToeicSpace.Classroom.Application.Features.Classes.Commands.UpdateClassInfo;
+using ToeicSpace.Classroom.Application.Features.Classes.Commands.SetClassPaused;
 using ToeicSpace.Classroom.Application.Features.Classes.Queries.GetClassById;
 using ToeicSpace.Classroom.Application.Features.Classes.Queries.GetClasses;
 using ToeicSpace.Classroom.Application.Features.Classes.Queries.GetDeletedClasses;
@@ -29,7 +32,7 @@ namespace ToeicSpace.Classroom.API.Controllers;
 
 [ApiController]
 [Route("api/v1/classes")]
-[Authorize(Policy = "AdminOrTeacher")]
+[Authorize(Policy = AuthorizationPolicies.ClassOperate)]
 public sealed class ClassesController(ISender sender) : ControllerBase
 {
     private Guid UserId => Guid.TryParse(User.FindFirst(AccessTokenDefaults.SubjectClaim)?.Value, out var id)
@@ -38,7 +41,7 @@ public sealed class ClassesController(ISender sender) : ControllerBase
 
     private bool IsAdmin => User.IsInRole("Admin");
 
-    [HttpPost, Authorize(Policy = "Admin")]
+    [HttpPost, Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public async Task<ActionResult<ClassDetailDto>> Create(CreateClassCommand command, CancellationToken ct)
     {
         command.AdminId = UserId;
@@ -46,19 +49,19 @@ public sealed class ClassesController(ISender sender) : ControllerBase
         return CreatedAtAction(nameof(Get), new { id = result.Class.Id }, result);
     }
 
-    [HttpGet, Authorize(Policy = "Admin")]
+    [HttpGet, Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public Task<PagedResult<ClassDto>> List([FromQuery] GetClassesQuery query, CancellationToken ct) =>
         sender.Send(query, ct);
 
-    [HttpGet("deleted"), Authorize(Policy = "Admin")]
+    [HttpGet("deleted"), Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public Task<PagedResult<ClassDto>> Deleted([FromQuery] GetDeletedClassesQuery query, CancellationToken ct) =>
         sender.Send(query, ct);
 
-    [HttpGet("me"), Authorize(Roles = "Teacher")]
+    [HttpGet("me"), Authorize(Policy = AuthorizationPolicies.TeachingSelf)]
     public Task<PagedResult<ClassDto>> Mine([FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken ct = default) => sender.Send(new GetMyClassesQuery(UserId, page, pageSize), ct);
 
-    [HttpGet("{id:guid}/students"), Authorize(Roles = "Teacher")]
+    [HttpGet("{id:guid}/students"), Authorize(Policy = AuthorizationPolicies.TeachingSelf)]
     public Task<PagedResult<ClassEnrollmentDto>> Students(Guid id, [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20, CancellationToken ct = default) =>
         sender.Send(new GetTeacherClassStudentsQuery(id, UserId, page, pageSize), ct);
@@ -67,7 +70,7 @@ public sealed class ClassesController(ISender sender) : ControllerBase
     public Task<ClassDetailDto> Get(Guid id, CancellationToken ct) =>
         sender.Send(new GetClassByIdQuery(id, IsAdmin ? null : UserId), ct);
 
-    [HttpPatch("{id:guid}"), Authorize(Policy = "Admin")]
+    [HttpPatch("{id:guid}"), Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public Task<ClassDetailDto> Update(Guid id, UpdateClassCommand command, CancellationToken ct)
     {
         command.ClassId = id;
@@ -75,7 +78,25 @@ public sealed class ClassesController(ISender sender) : ControllerBase
         return sender.Send(command, ct);
     }
 
-    [HttpPatch("{id:guid}/status"), Authorize(Policy = "Admin")]
+    /// <summary>Name and description, by an Admin or the class's current teacher.</summary>
+    [HttpPatch("{id:guid}/info")]
+    public Task<ClassDetailDto> UpdateInfo(Guid id, UpdateClassInfoCommand command, CancellationToken ct)
+    {
+        command.ClassId = id;
+        command.ActorId = UserId;
+        command.IsAdmin = IsAdmin;
+        return sender.Send(command, ct);
+    }
+
+    [HttpPost("{id:guid}/pause")]
+    public Task<ClassDetailDto> Pause(Guid id, CancellationToken ct) =>
+        sender.Send(new SetClassPausedCommand(id, UserId, IsAdmin, true), ct);
+
+    [HttpPost("{id:guid}/resume")]
+    public Task<ClassDetailDto> Resume(Guid id, CancellationToken ct) =>
+        sender.Send(new SetClassPausedCommand(id, UserId, IsAdmin, false), ct);
+
+    [HttpPatch("{id:guid}/status"), Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public Task<ClassDetailDto> Status(Guid id, ChangeClassStatusCommand command, CancellationToken ct)
     {
         command.ClassId = id;
@@ -83,33 +104,33 @@ public sealed class ClassesController(ISender sender) : ControllerBase
         return sender.Send(command, ct);
     }
 
-    [HttpPost("{id:guid}/archive"), Authorize(Policy = "Admin")]
+    [HttpPost("{id:guid}/archive"), Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public Task<ClassDetailDto> Archive(Guid id, CancellationToken ct) =>
         sender.Send(new ChangeClassStatusCommand(ClassStatus.Archived) { ClassId = id, AdminId = UserId }, ct);
 
-    [HttpPost("{id:guid}/restore"), Authorize(Policy = "Admin")]
+    [HttpPost("{id:guid}/restore"), Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public Task<ClassDetailDto> Restore(Guid id, CancellationToken ct) =>
         sender.Send(new RestoreArchivedClassCommand(id, UserId), ct);
 
-    [HttpDelete("{id:guid}"), Authorize(Policy = "Admin")]
+    [HttpDelete("{id:guid}"), Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         await sender.Send(new DeleteClassCommand(id, UserId), ct);
         return NoContent();
     }
 
-    [HttpPost("{id:guid}/admin-restore"), Authorize(Policy = "Admin")]
+    [HttpPost("{id:guid}/admin-restore"), Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public Task<ClassDetailDto> AdminRestore(Guid id, CancellationToken ct) =>
         sender.Send(new RestoreDeletedClassCommand(id, UserId), ct);
 
-    [HttpDelete("{id:guid}/permanent"), Authorize(Policy = "Admin")]
+    [HttpDelete("{id:guid}/permanent"), Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public async Task<IActionResult> HardDelete(Guid id, CancellationToken ct)
     {
         await sender.Send(new HardDeleteClassCommand(id), ct);
         return NoContent();
     }
 
-    [HttpPut("{id:guid}/teacher"), Authorize(Policy = "Admin")]
+    [HttpPut("{id:guid}/teacher"), Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public Task<ClassDetailDto> Assign(Guid id, AssignTeacherCommand command, CancellationToken ct)
     {
         command.ClassId = id;
@@ -117,11 +138,11 @@ public sealed class ClassesController(ISender sender) : ControllerBase
         return sender.Send(command, ct);
     }
 
-    [HttpDelete("{id:guid}/teacher"), Authorize(Policy = "Admin")]
+    [HttpDelete("{id:guid}/teacher"), Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public Task<ClassDetailDto> Unassign(Guid id, CancellationToken ct) =>
         sender.Send(new UnassignTeacherCommand(id, UserId), ct);
 
-    [HttpPut("{id:guid}/default-room"), Authorize(Policy = "Admin")]
+    [HttpPut("{id:guid}/default-room"), Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public Task<ClassDetailDto> SetDefaultRoom(Guid id, SetDefaultRoomCommand command, CancellationToken ct)
     {
         command.ClassId = id;
@@ -129,7 +150,7 @@ public sealed class ClassesController(ISender sender) : ControllerBase
         return sender.Send(command, ct);
     }
 
-    [HttpGet("{id:guid}/default-room/history"), Authorize(Policy = "Admin")]
+    [HttpGet("{id:guid}/default-room/history"), Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public Task<IReadOnlyList<ClassRoomChangeDto>> DefaultRoomHistory(Guid id, CancellationToken ct) =>
         sender.Send(new GetRoomHistoryQuery(id), ct);
 }

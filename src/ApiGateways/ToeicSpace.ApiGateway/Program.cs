@@ -32,6 +32,15 @@ if (builder.Configuration.GetValue<bool>("NotificationReplicaB"))
     builder.Configuration[cluster + "SessionAffinity:AffinityKeyName"] = "NotificationAffinity";
 }
 
+var classroomPreview = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
+if (classroomPreview)
+{
+    const string route = "ReverseProxy:Routes:classroom-hub:";
+    builder.Configuration[route + "ClusterId"] = "classroom-cluster";
+    builder.Configuration[route + "Match:Path"] = "/hubs/classroom/{**catch-all}";
+    builder.Configuration[route + "Transforms:0:X-Forwarded"] = "Set";
+}
+
 var allowedOrigins = builder.Configuration
     .GetSection("Cors:AllowedOrigins")
     .Get<string[]>()
@@ -96,6 +105,31 @@ var app = builder.Build();
 
 app.UseForwardedHeaders();
 
+// Raise the gateway body limit for Classroom multipart uploads.
+app.Use(async (context, next) =>
+{
+    if (HttpMethods.IsPost(context.Request.Method) &&
+        context.Request.Path.StartsWithSegments("/classroom/api/v1/classes") &&
+        context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+    {
+        var path = context.Request.Path.Value!.TrimEnd('/');
+        if (path.Contains("/assignments/", StringComparison.OrdinalIgnoreCase) &&
+            (path.EndsWith("/attachments", StringComparison.OrdinalIgnoreCase) ||
+             path.EndsWith("/submission-files", StringComparison.OrdinalIgnoreCase)))
+        {
+            // 500 MiB file plus multipart overhead, matching Classroom.
+            limit.MaxRequestBodySize = 501L * 1024 * 1024;
+        }
+        else if (path.EndsWith("/materials/uploads", StringComparison.OrdinalIgnoreCase) ||
+                 path.EndsWith("/posts/uploads", StringComparison.OrdinalIgnoreCase))
+        {
+            limit.MaxRequestBodySize = 55_000_000;
+        }
+    }
+
+    await next();
+});
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
@@ -111,15 +145,26 @@ app.UseCors();
 
 app.UseRateLimiter();
 
-// Service-to-service endpoints are never reachable through the public reverse proxy.
+// Strip service credentials at the public boundary before any proxy request is built.
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/content/api/v1/internal", StringComparison.OrdinalIgnoreCase) ||
-        context.Request.Path.StartsWithSegments("/payment/api/v1/internal", StringComparison.OrdinalIgnoreCase))
+    context.Request.Headers.Remove("X-Internal-Api-Key");
+    var segments = Uri.UnescapeDataString(context.Request.Path.Value ?? "")
+        .Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+    if (!classroomPreview && segments.FirstOrDefault()?.Equals("classroom", StringComparison.OrdinalIgnoreCase) == true &&
+        (context.Request.Path.StartsWithSegments("/classroom/hubs/classroom") ||
+         (segments.Length >= 6 && segments[2].Equals("v1", StringComparison.OrdinalIgnoreCase) &&
+          segments[3].Equals("classes", StringComparison.OrdinalIgnoreCase) && segments[5].Equals("posts", StringComparison.OrdinalIgnoreCase))))
     {
         context.Response.StatusCode = StatusCodes.Status404NotFound;
         return;
     }
+    if (segments.Any(segment => string.Equals(segment, "internal", StringComparison.OrdinalIgnoreCase)))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
     await next();
 });
 

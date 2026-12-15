@@ -104,7 +104,15 @@ def settings_for(service: str, env: dict[str, str], *, db_from_env: bool) -> dic
         }
     if service == "assessment":  # same default as docker-compose.yml; practice attempts cannot preserve media without it
         out["PracticeMedia__AllowedOrigins__0"] = pick("PRACTICE_MEDIA_ALLOWED_ORIGIN", "https://chill-zone.studychill.net")
-    if service in ("identity", "content"):
+    if service in ("assessment", "classroom"):
+        out["InternalApi__Key"] = pick("INTERNAL_API_KEY")
+    if service == "assessment":
+        out["Classroom__BaseUrl"] = "http://localhost:5027/"
+    if service == "classroom":
+        out["Assessment__BaseUrl"] = "http://localhost:5237/"
+        out["PracticeApp__BaseUrl"] = pick("PRACTICE_APP_URL")
+        out["GoogleMeet__SuccessRedirectUri"] = pick("GOOGLE_MEET_SUCCESS_REDIRECT_URI")
+    if service in ("identity", "content", "classroom"):
         out |= {
             "CloudflareR2__Endpoint": pick("R2_ENDPOINT"),
             "CloudflareR2__AccessKey": pick("R2_ACCESS_KEY"),

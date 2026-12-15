@@ -49,6 +49,7 @@ public sealed partial class ContentDbContext(DbContextOptions<ContentDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        ToeicSpace.BuildingBlocks.Persistence.LmsOutboxMessage.Configure(modelBuilder);
         PendingNotification.Configure(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ContentDbContext).Assembly);
         base.OnModelCreating(modelBuilder);

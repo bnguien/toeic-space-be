@@ -130,7 +130,7 @@ public sealed class StudentConflictPreviewTests
         Assert.False(await db.ClassEnrollments.AnyAsync(x => x.ClassId == a.Id));
         var handler = new EnrollStudentHandler(new ClassRepository(db), new EnrollmentRepository(db),
             new StudentEligibilityService(new StudentReadRepository(db), NullLogger<StudentEligibilityService>.Instance),
-            new UnitOfWork(db), clock, NullLogger<EnrollStudentHandler>.Instance);
+            new FacilityRepository(db), new UnitOfWork(db), clock, NullLogger<EnrollStudentHandler>.Instance);
         var enrolled = await handler.Handle(new EnrollStudentCommand(student)
             { ClassId = a.Id, AdminId = Guid.NewGuid() }, default);
         Assert.Equal(student, enrolled.StudentId);

@@ -152,8 +152,7 @@ public sealed partial class ClassSchedulingService
         {
             if (!session.OriginalLocalDate.HasValue || !desired.Contains(session.OriginalLocalDate.Value))
             {
-                if (!session.TimeOverridden && !session.RoomOverridden && !session.TeacherOverridden && !session.ModeOverridden)
-                    replaced.Add(session.Id);
+                replaced.Add(session.Id);
                 continue;
             }
             var generated = Generated(schedule, cls, session.OriginalLocalDate.Value, Now);

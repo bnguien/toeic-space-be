@@ -16,24 +16,17 @@ public static class ServiceCollectionExtensions
         services.Configure<CloudflareR2Options>(
             configuration.GetSection(CloudflareR2Options.SectionName));
 
-        var options = configuration
-                          .GetSection(CloudflareR2Options.SectionName)
-                          .Get<CloudflareR2Options>()
-                      ?? throw new InvalidOperationException(
-                          "CloudflareR2 configuration is missing.");
-
-        var credentials = new BasicAWSCredentials(
-            options.AccessKey,
-            options.SecretKey);
-
-        var s3Config = new AmazonS3Config
+        services.AddSingleton<IAmazonS3>(provider =>
         {
-            ServiceURL = options.Endpoint,
-            ForcePathStyle = true
-        };
+            var options = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<CloudflareR2Options>>().Value;
+            if (string.IsNullOrWhiteSpace(options.Endpoint) || string.IsNullOrWhiteSpace(options.AccessKey) ||
+                string.IsNullOrWhiteSpace(options.SecretKey) || string.IsNullOrWhiteSpace(options.BucketName))
+                throw new InvalidOperationException(
+                    "R2 storage requires R2_ENDPOINT, R2_ACCESS_KEY, R2_SECRET_KEY and R2_BUCKET_NAME.");
 
-        services.AddSingleton<IAmazonS3>(
-            new AmazonS3Client(credentials, s3Config));
+            return new AmazonS3Client(new BasicAWSCredentials(options.AccessKey, options.SecretKey),
+                new AmazonS3Config { ServiceURL = options.Endpoint, ForcePathStyle = true });
+        });
 
         services.AddScoped<IObjectStorageService, R2ObjectStorageService>();
 

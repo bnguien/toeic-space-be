@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddMessagingBus(config, messaging =>
         {
+            messaging.AddConsumer<LmsActivityConsumer>(typeof(LmsActivityConsumerDefinition));
             messaging.AddConsumer<LearningActivityConsumer>(typeof(LearningActivityConsumerDefinition));
             messaging.AddConsumer<ExamAttemptSubmittedConsumer>(typeof(ExamAttemptSubmittedConsumerDefinition));
             messaging.AddConsumer<ActiveAccountCreatedConsumer>(typeof(ActiveAccountCreatedConsumerDefinition));

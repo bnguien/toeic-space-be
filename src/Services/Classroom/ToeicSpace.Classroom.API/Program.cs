@@ -1,3 +1,4 @@
+using ToeicSpace.Classroom.API.Hubs;
 using System.Text.Json.Serialization;
 using Hangfire;
 using Microsoft.AspNetCore.Authorization;
@@ -22,14 +23,13 @@ if (!seedClassroomDemo)
     builder.Services.AddKestrelHardening();
     builder.Services.AddTrustedForwardedHeaders(builder.Configuration);
     builder.Services.AddToeicSpaceJwtAuthentication(builder.Configuration);
-    builder.Services.AddAuthorizationBuilder()
-        .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
-        .AddPolicy("Admin", p => p.RequireRole("Admin"))
-        .AddPolicy("AdminOrTeacher", p => p.RequireRole("Admin", "Teacher"))
-        .AddPolicy(AuthorizationPolicies.AnalyticsReader, p => p
-            .RequireAuthenticatedUser()
-            .RequireRole(AuthorizationPolicies.AnalyticsReaderRoles));
-    builder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    builder.AddClassroomHub();
+    AuthorizationPolicies.Register(builder.Services);
+    builder.Services.AddControllers(options =>
+    {
+        if (!ClassroomDbContext.PostsEnabled(builder.Environment))
+            options.Conventions.Add(new PostPreviewConvention());
+    }).AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen(options =>
     {
@@ -54,6 +54,7 @@ if (seedClassroomDemo)
 
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<ClassroomDbContext>();
+    db.SuppressActivityEvents = true;
     await db.Database.MigrateAsync();
     var report = await scope.ServiceProvider.GetRequiredService<ClassroomDemoSeeder>().SeedAsync();
     Console.WriteLine($"Classroom demo seed complete: {report.Centers} centers, {report.Rooms} rooms, " +
@@ -65,10 +66,25 @@ if (seedClassroomDemo)
 app.Services.GetRequiredService<Hangfire.IRecurringJobManager>().AddOrUpdate<
     ToeicSpace.Classroom.Infrastructure.Services.GoogleMeet.GoogleMeetProvisioningJob>(
     "classroom-google-meet-reconcile", x => x.ScanAsync(CancellationToken.None), "*/1 * * * *");
+app.Services.GetRequiredService<Hangfire.IRecurringJobManager>().AddOrUpdate<
+    ToeicSpace.Classroom.Infrastructure.Services.GoogleMeet.GoogleMeetOperations>(
+    "classroom-instant-meet-reconcile", x => x.ReconcileInstantMeetingsAsync(CancellationToken.None), "*/1 * * * *");
+if (ClassroomDbContext.PostsEnabled(app.Environment))
+    app.Services.GetRequiredService<Hangfire.IRecurringJobManager>().AddOrUpdate<
+        ToeicSpace.Classroom.Infrastructure.Services.PostAttachmentCleanupJob>(
+        "classroom-post-attachment-cleanup", x => x.ScanAsync(CancellationToken.None), "*/15 * * * *");
+var classroomTimeZone = app.Services.GetRequiredService<TimeZoneInfo>();
+app.Services.GetRequiredService<Hangfire.IRecurringJobManager>().AddOrUpdate<
+    ToeicSpace.Classroom.Infrastructure.Services.Gradebook.OverdueAssignmentReminderJob>(
+    "classroom-gradebook-overdue-reminders",
+    x => x.ScanAsync(CancellationToken.None),
+    "0 8 * * *",
+    new RecurringJobOptions { TimeZone = classroomTimeZone });
 app.UseForwardedHeaders();
 app.UseSecurityHeaders();
 app.UseExceptionHandler();
 if (app.Environment.IsDevelopment()) { app.UseSwagger(); app.UseSwaggerUI(); }
+app.MapClassroomHub();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

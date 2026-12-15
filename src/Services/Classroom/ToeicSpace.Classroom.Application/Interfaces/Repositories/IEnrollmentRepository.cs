@@ -4,7 +4,7 @@ using ToeicSpace.Classroom.Domain.Enums;
 
 namespace ToeicSpace.Classroom.Application.Interfaces.Repositories;
 
-public sealed record EnrollmentWithStudent(ClassEnrollment Enrollment, string? StudentName, string? StudentEmail);
+public sealed record EnrollmentWithStudent(ClassEnrollment Enrollment, string? StudentName, string? StudentEmail, string? AccountStatus = null);
 
 public interface IEnrollmentRepository
 {
@@ -13,5 +13,5 @@ public interface IEnrollmentRepository
     Task<ClassEnrollment?> GetByIdAsync(Guid classId, Guid enrollmentId, CancellationToken ct);
     Task<PagedResult<EnrollmentWithStudent>> ListAsync(Guid classId, EnrollmentStatus? status, Guid? studentId,
         int page, int pageSize, CancellationToken ct);
-    void Add(ClassEnrollment enrollment);
+    void Add(ClassEnrollment enrollment, Guid? notifyTeacher, string className);
 }

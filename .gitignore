@@ -41,7 +41,6 @@ node_modules/
 /tests/Services/Classroom/ToeicSpace.Classroom.Tests/ClassSchedulingTests.cs
 /tests/Services/Classroom/ToeicSpace.Classroom.Tests/ClassroomDemoSeederTests.cs
 /tests/Services/Classroom/ToeicSpace.Classroom.Tests/FacilityManagementTests.cs
-/tests/Services/Classroom/ToeicSpace.Classroom.Tests/SchedulingMySqlConcurrencyTests.cs
 
 # Docker local data
 docker-data/
