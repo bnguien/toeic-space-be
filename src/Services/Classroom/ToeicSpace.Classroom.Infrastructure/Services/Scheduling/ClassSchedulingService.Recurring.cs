@@ -164,8 +164,6 @@ public sealed partial class ClassSchedulingService
             var old = Snapshot(session);
             if (!session.OriginalLocalDate.HasValue || !desired.Contains(session.OriginalLocalDate.Value))
             {
-                if (session.TimeOverridden || session.RoomOverridden || session.TeacherOverridden || session.ModeOverridden)
-                { all.Add(new SessionSkip(session.Id, "Overrides preserved outside new recurrence")); continue; }
                 session.Status = SessionStatus.Cancelled;
                 session.CancellationReason = "Recurring schedule changed";
                 session.UpdatedAt = Now;

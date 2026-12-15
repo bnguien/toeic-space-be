@@ -13,6 +13,7 @@ public sealed class Class
     public ClassStatus? ArchivedFromStatus { get; set; }
     public DateOnly? StartDate { get; set; }
     public DateOnly? EndDate { get; set; }
+    public int MaxStudents { get; set; } = 30;
     public Guid? DefaultRoomId { get; set; }
     public DateTime CreatedAt { get; set; }
     public Guid CreatedBy { get; set; }
@@ -43,12 +44,17 @@ public sealed class Class
     public bool CanTransitionTo(ClassStatus target) => (Status, target) switch
     {
         (ClassStatus.Draft, ClassStatus.Active or ClassStatus.Archived) => true,
-        (ClassStatus.Active, ClassStatus.Completed or ClassStatus.Archived) => true,
+        (ClassStatus.Active, ClassStatus.Completed or ClassStatus.Archived or ClassStatus.Paused) => true,
+        (ClassStatus.Paused, ClassStatus.Active or ClassStatus.Completed or ClassStatus.Archived) => true,
         (ClassStatus.Completed, ClassStatus.Archived) => true,
         _ => false
     };
 
+    /// <summary>Scheduling, enrollment and assignments: a paused class takes no new work.</summary>
     public bool CanEdit() => Status is ClassStatus.Draft or ClassStatus.Active;
+
+    /// <summary>Name and description stay editable while the class is paused.</summary>
+    public bool CanEditInfo() => Status is ClassStatus.Draft or ClassStatus.Active or ClassStatus.Paused;
 
     public bool CanAssignTeacher() => Status is ClassStatus.Draft or ClassStatus.Active;
 

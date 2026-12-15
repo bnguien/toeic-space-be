@@ -34,6 +34,7 @@ public static class DependencyInjection
         var connection = configuration.GetConnectionString("ContentDatabase")
             ?? throw new InvalidOperationException("ContentDatabase connection string is required.");
         services.AddMessagingBus(configuration);
+        services.AddHostedService<ToeicSpace.BuildingBlocks.Persistence.LmsOutboxDispatcher<ContentDbContext, ToeicSpace.BuildingBlocks.Messaging.Events.LmsActivityIntegrationEvent>>();
         services.AddHostedService<NotificationDispatcher<ContentDbContext>>();
         services.AddDbContext<ContentDbContext>(options => options.UseMySql(connection,
             new MySqlServerVersion(new Version(8, 4, 0))));

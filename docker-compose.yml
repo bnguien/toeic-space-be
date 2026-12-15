@@ -296,6 +296,8 @@ services:
       CloudflareR2__BucketName: ${R2_BUCKET_NAME}
       PracticeMedia__AllowedOrigins__0: ${PRACTICE_MEDIA_ALLOWED_ORIGIN:-https://chill-zone.studychill.net}
 
+      Classroom__BaseUrl: http://classroom-api:8080/
+      InternalApi__Key: ${INTERNAL_API_KEY:-}
       ConnectionStrings__AssessmentDatabase: >-
         Server=assessment-db;
         Port=3306;
@@ -521,6 +523,15 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
       ASPNETCORE_HTTP_PORTS: 8080
+      CloudflareR2__Endpoint: ${R2_ENDPOINT}
+      CloudflareR2__AccessKey: ${R2_ACCESS_KEY}
+      CloudflareR2__SecretKey: ${R2_SECRET_KEY}
+      CloudflareR2__BucketName: ${R2_BUCKET_NAME}
+      Assessment__BaseUrl: http://assessment-api:8080/
+      InternalApi__Key: ${INTERNAL_API_KEY:-}
+      PracticeApp__BaseUrl: ${PRACTICE_APP_URL:-}
+      ConnectionStrings__Redis: redis:6379
+      GoogleMeet__SuccessRedirectUri: ${GOOGLE_MEET_SUCCESS_REDIRECT_URI:-}
       ConnectionStrings__ClassroomDatabase: Server=classroom-db;Port=3306;Database=${CLASSROOM_DB_NAME};User=${CLASSROOM_DB_USER};Password=${CLASSROOM_DB_PASSWORD};
       RabbitMQ__Host: messagebroker
       RabbitMQ__VirtualHost: ${RABBITMQ_VHOST:-/}

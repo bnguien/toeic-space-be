@@ -12,6 +12,11 @@ public sealed class AssessmentDbContextFactory
 {
     public AssessmentDbContext CreateDbContext(string[] args)
     {
+        // Explicit EF tooling configuration takes precedence without loading local secrets.
+        if (Environment.GetEnvironmentVariable("ConnectionStrings__AssessmentDatabase") is { Length: > 0 } explicitConnection)
+            return new AssessmentDbContext(new DbContextOptionsBuilder<AssessmentDbContext>()
+                .UseMySql(explicitConnection, new MySqlServerVersion(new Version(8, 4, 0))).Options);
+
         var environment = Environment.GetEnvironmentVariable(
             "ASPNETCORE_ENVIRONMENT") ?? "Development";
 
