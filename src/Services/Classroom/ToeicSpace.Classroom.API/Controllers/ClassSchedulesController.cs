@@ -64,6 +64,7 @@ public sealed class ClassSchedulesController(ISender sender) : ControllerBase
         sender.Send(new PreviewScheduleUpdateQuery(id, body.Input with { ClassId = classId }, body.ExpectedVersion,
             detailsPage is { } page ? new ConflictDetailsRequest(page, detailsPageSize) : null), ct);
 
+    [Authorize(Policy = ToeicSpace.BuildingBlocks.Auditing.AdminAuditApi.Policy)]
     [HttpGet("{id:guid}/audit")]
     public async Task<IReadOnlyList<ScheduleAuditView>> Audit(Guid classId, Guid id, CancellationToken ct)
     {

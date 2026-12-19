@@ -7,6 +7,8 @@ namespace ToeicSpace.Identity.Application.Interfaces.Persistence;
 
 public interface IUserRepository
 {
+    Task<bool> IsEmailRegistrationOpenAsync(CancellationToken ct);
+
     Task<bool> EmailExistsAsync(
         string email,
         CancellationToken cancellationToken);

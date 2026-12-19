@@ -1,3 +1,4 @@
+using ToeicSpace.BuildingBlocks.Auditing;
 using ToeicSpace.Identity.Application.Interfaces.Persistence;
 using ToeicSpace.Identity.Domain.Entities;
 using ToeicSpace.Identity.Domain.Enums;
@@ -55,14 +56,22 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
 
     public Task RevokeAllForUserAsync(
         Guid userId,
-        CancellationToken cancellationToken)
-        => _dbContext.UserTokens
+        CancellationToken cancellationToken,
+        Guid? adminActorId = null)
+    {
+        Task<int> RevokeAsync() => _dbContext.UserTokens
             .Where(token => token.UserId == userId
                 && token.Type == TokenType.RefreshToken
                 && !token.IsRevoked)
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(token => token.IsRevoked, true),
                 cancellationToken);
+
+        // A status/role change already owns its transaction and audit row.
+        return adminActorId is Guid actor
+            ? AdminAuditEntry.RecordBulkAsync(_dbContext, actor, "User", userId, "RevokeSessions", RevokeAsync, cancellationToken)
+            : RevokeAsync();
+    }
 
     public Task<int> CountActiveSessionsAsync(
         Guid userId,

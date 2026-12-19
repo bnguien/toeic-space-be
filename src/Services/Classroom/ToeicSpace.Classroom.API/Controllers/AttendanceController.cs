@@ -31,6 +31,7 @@ public sealed class AttendanceController(ISender sender) : ControllerBase
     public Task<IReadOnlyList<AttendanceRosterEntryDto>> Roster(Guid sessionId, [FromQuery] string? search, CancellationToken ct) =>
         sender.Send(new GetAttendanceRosterQuery(sessionId, Actor, Role, search), ct);
 
+    [Authorize(Policy = ToeicSpace.BuildingBlocks.Auditing.AdminAuditApi.Policy)]
     [HttpGet("audit"), Authorize(Policy = AuthorizationPolicies.AttendanceAudit)]
     public Task<IReadOnlyList<AttendanceAuditDto>> Audit(Guid sessionId, CancellationToken ct) =>
         sender.Send(new GetAttendanceAuditQuery(sessionId, Actor, Role), ct);

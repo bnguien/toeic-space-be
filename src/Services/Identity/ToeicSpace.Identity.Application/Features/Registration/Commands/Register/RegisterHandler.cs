@@ -65,6 +65,9 @@ public sealed class RegisterHandler : IRequestHandler<RegisterCommand, RegisterR
                 ErrorCodes.ValidationError);
         }
 
+        if (!await _userRepository.IsEmailRegistrationOpenAsync(cancellationToken))
+            throw AppException.Forbidden("Email registration is closed.", "registration_closed");
+
         if (await _userRepository.EmailExistsAsync(email, cancellationToken))
         {
             throw RegistrationCouldNotBeCompleted();

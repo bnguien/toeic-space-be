@@ -21,6 +21,7 @@ using ToeicSpace.Assessment.Infrastructure.Persistence.Interceptors;
 using ToeicSpace.Assessment.Infrastructure.Persistence;
 using ToeicSpace.Assessment.Infrastructure.Messaging.Outbox;
 using ToeicSpace.Assessment.Application.Features.Tests.Commands.DeleteTest;
+using ToeicSpace.BuildingBlocks.Auditing;
 
 namespace ToeicSpace.Assessment.Application.UnitTests.PracticeSets;
 
@@ -210,11 +211,14 @@ public sealed class PracticeSetMySqlConcurrencyTests
     public async Task InvalidBankEdits_RollBackContentAndVersion_WhileValidEditsRemainAllowed()
     {
         await using var database = await MySqlDatabase.CreateAsync(withPassage: true, active: true);
-        await using var context = database.Context();
+        var request = new AdminAuditRequest();
+        request.Begin("Passages", "PUT");
+        await using var context = database.Context(request.Interceptor);
         var error = await Capture(() => Operate(context, database, "passage"));
         error.Should().BeOfType<AppException>();
         context.ChangeTracker.Clear();
         (await context.ToeicPassages.SingleAsync()).AudioUrl.Should().NotBeNull();
+        request.Begin("Questions", "PUT");
         error = await Capture(() => Operate(context, database, "question"));
         error.Should().BeOfType<AppException>();
         context.ChangeTracker.Clear();
@@ -222,9 +226,12 @@ public sealed class PracticeSetMySqlConcurrencyTests
         question.QuestionText.Should().Be("Choose the answer.");
         question.Version.Should().Be(1);
         (await context.OutboxMessages.CountAsync()).Should().Be(0, "failed validation must roll back its outbox event too");
+        (await context.Set<AdminAuditEntry>().CountAsync()).Should().Be(0);
+        request.Begin("Passages", "PUT");
         await new UpdatePassageHandler(context, Cache(context)).Handle(new(
             database.PassageId, null, ToeicPart.Part3, null, null, "Valid updated script",
             "https://example.com/audio.mp3", null, null), default);
+        (await context.Set<AdminAuditEntry>().SingleAsync()).EntityId.Should().Be(database.PassageId.ToString());
         await AssertValid(database);
     }
 

@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using ToeicSpace.BuildingBlocks.Auditing;
 using ToeicSpace.Content.Application.Interfaces.Repositories;
 using ToeicSpace.Content.Domain.Entities;
 
 namespace ToeicSpace.Content.Infrastructure.Persistence.Repositories;
 
-public sealed class CourseModuleRepository(ContentDbContext db) : ICourseModuleRepository
+public sealed class CourseModuleRepository(ContentDbContext db, AdminAuditInterceptor? audit = null) : ICourseModuleRepository
 {
     public Task<IReadOnlyList<CourseModule>> ListAsync(Guid courseId, bool tracking, CancellationToken ct) =>
         PersistenceExceptionTranslator.ExecuteAsync(async () =>
@@ -26,6 +27,7 @@ public sealed class CourseModuleRepository(ContentDbContext db) : ICourseModuleR
         {
             await db.CourseModules.Where(x => x.CourseId == courseId)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.SortOrder, x => x.SortOrder + offset), ct);
+            audit?.NoteOrderShift(db, nameof(CourseModule), courseId, offset);
             foreach (var entry in db.ChangeTracker.Entries<CourseModule>()
                          .Where(x => x.Entity.CourseId == courseId).ToArray())
                 entry.State = EntityState.Detached;

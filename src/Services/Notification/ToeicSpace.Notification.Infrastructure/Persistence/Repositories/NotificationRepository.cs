@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using ToeicSpace.BuildingBlocks.Auditing;
 using ToeicSpace.BuildingBlocks.Pagination;
 using ToeicSpace.Notification.Application.DTOs;
 using ToeicSpace.Notification.Application.Interfaces;
@@ -6,7 +8,7 @@ using NotificationEntity = ToeicSpace.Notification.Domain.Entities.Notification;
 
 namespace ToeicSpace.Notification.Infrastructure.Persistence.Repositories;
 
-public sealed class NotificationRepository(NotificationDbContext db) : INotificationRepository
+public sealed class NotificationRepository(NotificationDbContext db, IHttpContextAccessor? http = null) : INotificationRepository
 {
     public async Task<bool> TryInsertEventNotificationAsync(NotificationEntity notification, CancellationToken ct)
     {
@@ -60,7 +62,13 @@ public sealed class NotificationRepository(NotificationDbContext db) : INotifica
         if (id is { } notificationId)
             unread = unread.Where(x => x.Id == notificationId);
 
-        return unread.ExecuteUpdateAsync(updates => updates.SetProperty(x => x.ReadAt, (DateTime?)readAt), ct);
+        Task<int> MarkAsync() => unread.ExecuteUpdateAsync(
+            updates => updates.SetProperty(x => x.ReadAt, (DateTime?)readAt), ct);
+        if (http?.HttpContext is { } request && AdminAuditApi.Actor(request.User) == recipientId)
+            return AdminAuditEntry.RecordBulkAsync(db, recipientId, "Notification", id ?? recipientId,
+                id.HasValue ? "MarkRead" : "MarkAllRead", MarkAsync, ct);
+
+        return MarkAsync();
     }
 
     private IQueryable<NotificationEntity> ForRecipient(Guid recipientId) =>

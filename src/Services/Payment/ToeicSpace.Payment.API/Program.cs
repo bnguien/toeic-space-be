@@ -1,3 +1,4 @@
+using ToeicSpace.BuildingBlocks.Auditing;
 using ToeicSpace.Payment.Domain.Exceptions;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
@@ -48,6 +49,8 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+builder.Services.AddAdminAudit<ToeicSpace.Payment.Infrastructure.Persistence.PaymentDbContext>(
+    builder.Configuration["AdminAudit:IdentityBaseUrl"]);
 var app = builder.Build();
 app.UseForwardedHeaders();
 // Log only HTTP result, never webhook headers, account numbers or transfer memos.
@@ -90,4 +93,5 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapAdminAudit<ToeicSpace.Payment.Infrastructure.Persistence.PaymentDbContext>();
 app.Run();

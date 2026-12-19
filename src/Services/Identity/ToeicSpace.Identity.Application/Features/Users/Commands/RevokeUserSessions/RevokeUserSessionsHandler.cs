@@ -32,7 +32,7 @@ public sealed class RevokeUserSessionsHandler : IRequestHandler<RevokeUserSessio
             request.UserId,
             cancellationToken);
 
-        await _refreshTokenRepository.RevokeAllForUserAsync(user.Id, cancellationToken);
+        await _refreshTokenRepository.RevokeAllForUserAsync(user.Id, cancellationToken, request.ActorId);
 
         _logger.LogInformation(
             "Administrator {ActorId} ended every session of user {UserId}",

@@ -150,6 +150,7 @@ public sealed class ClassesController(ISender sender) : ControllerBase
         return sender.Send(command, ct);
     }
 
+    [Authorize(Policy = ToeicSpace.BuildingBlocks.Auditing.AdminAuditApi.Policy)]
     [HttpGet("{id:guid}/default-room/history"), Authorize(Policy = AuthorizationPolicies.ClassAdmin)]
     public Task<IReadOnlyList<ClassRoomChangeDto>> DefaultRoomHistory(Guid id, CancellationToken ct) =>
         sender.Send(new GetRoomHistoryQuery(id), ct);

@@ -9,4 +9,5 @@ public sealed record UserSearchCriteria(
     bool Deleted,
     UserSortOrder Sort,
     int Page,
-    int PageSize);
+    int PageSize,
+    bool Compact = false);

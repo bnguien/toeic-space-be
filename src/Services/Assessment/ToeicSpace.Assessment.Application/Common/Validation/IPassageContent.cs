@@ -12,6 +12,8 @@ public interface IPassageContent
 
     string? Content { get; }
 
+    string? ContentTranslation => null;
+
     string? AudioUrl { get; }
 
     string? ImageUrl { get; }

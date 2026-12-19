@@ -52,7 +52,8 @@ public sealed class AdminUsersController : ControllerBase
                 request.Deleted,
                 request.Sort,
                 request.Page,
-                request.PageSize),
+                request.PageSize,
+                request.Compact),
             cancellationToken);
 
         return Ok(result);
@@ -108,6 +109,7 @@ public sealed class AdminUsersController : ControllerBase
             cancellationToken));
 
     [HttpPut("{userId:guid}/role")]
+    [Authorize(Policy = ToeicSpace.BuildingBlocks.Auditing.AdminAuditApi.Policy)]
     [SwaggerOperation(
         Summary = "Change the role",
         Description = "Ends every session of the user. The last active administrator cannot be demoted.")]
@@ -117,7 +119,7 @@ public sealed class AdminUsersController : ControllerBase
         [FromBody] ChangeUserRoleRequest request,
         CancellationToken cancellationToken)
         => Ok(await _mediator.Send(
-            new ChangeUserRoleCommand(ActorId(), userId, request.Role),
+            new ChangeUserRoleCommand(ActorId(), userId, request.Role, request.ExpectedRole),
             cancellationToken));
 
     [HttpPut("{userId:guid}/status")]
@@ -129,9 +131,12 @@ public sealed class AdminUsersController : ControllerBase
         Guid userId,
         [FromBody] ChangeUserStatusRequest request,
         CancellationToken cancellationToken)
-        => Ok(await _mediator.Send(
+    {
+        ToeicSpace.BuildingBlocks.Auditing.AdminAuditApi.SetReason(HttpContext, request.Reason);
+        return Ok(await _mediator.Send(
             new ChangeUserStatusCommand(ActorId(), userId, request.Status),
             cancellationToken));
+    }
 
     [HttpPost("{userId:guid}/sessions/revoke")]
     [SwaggerOperation(Summary = "Sign the user out on every device")]
