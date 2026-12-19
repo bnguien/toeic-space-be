@@ -1,3 +1,4 @@
+using ToeicSpace.Assessment.Application.Common.Content;
 using ToeicSpace.Assessment.Application.Common.Validation;
 using ToeicSpace.Assessment.Application.Interfaces.Persistence;
 
@@ -87,7 +88,8 @@ public sealed class QuestionReferenceGuard
         question.OptionD = TextNormalizer.NullIfEmpty(content.OptionD);
         question.CorrectAnswer = content.CorrectAnswer;
         question.Explanation = TextNormalizer.NullIfEmpty(content.Explanation);
-        question.Transcript = TextNormalizer.NullIfEmpty(content.Transcript);
+        question.Transcript = TranslatedText.CombineTranscript(
+            content.Transcript, content.TranscriptTranslation, question.Transcript);
         question.DifficultyLevel = content.DifficultyLevel;
         question.Topic = TextNormalizer.NullIfEmpty(content.Topic);
         question.OrderIndex = content.OrderIndex;

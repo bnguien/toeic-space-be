@@ -39,6 +39,18 @@ public static class DependencyInjection
         services.AddDbContext<ContentDbContext>(options => options.UseMySql(connection,
             new MySqlServerVersion(new Version(8, 4, 0))));
         services.AddScoped<ICourseRepository, CourseRepository>();
+        services.AddScoped<ITeacherCourseReader, TeacherCourseReader>();
+        services.AddHttpClient<ITeacherDirectory, TeacherDirectory>(client =>
+        {
+            var address = configuration["Identity:BaseUrl"];
+            if (string.IsNullOrWhiteSpace(address)) address = configuration["AdminAudit:IdentityBaseUrl"];
+            if (Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
+                client.BaseAddress = uri;
+            client.Timeout = TimeSpan.FromSeconds(3);
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            AllowAutoRedirect = false, UseCookies = false
+        }).RemoveAllLoggers();
         services.AddScoped<ICourseEnrollmentService, CourseEnrollmentService>();
         services.AddScoped<ICoursePromotionService, CoursePromotionService>();
         services.AddHttpClient("PaymentStatus", http =>

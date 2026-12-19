@@ -16,6 +16,8 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
     }
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<TeacherApplication> TeacherApplications => Set<TeacherApplication>();
+    public DbSet<SystemSettings> SystemSettings => Set<SystemSettings>();
 
     public DbSet<UserToken> UserTokens => Set<UserToken>();
 
@@ -39,6 +41,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        ToeicSpace.BuildingBlocks.Auditing.AdminAuditEntry.Configure(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(IdentityDbContext).Assembly);
         base.OnModelCreating(modelBuilder);
     }

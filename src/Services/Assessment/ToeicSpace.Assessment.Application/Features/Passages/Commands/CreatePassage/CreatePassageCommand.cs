@@ -13,4 +13,5 @@ public sealed record CreatePassageCommand(
     string? AudioUrl,
     string? ImageUrl,
     string? Transcript,
-    int OrderIndex = 0) : IRequest<PassageDto>, IPassageContent;
+    int OrderIndex = 0,
+    string? ContentTranslation = null) : IRequest<PassageDto>, IPassageContent;

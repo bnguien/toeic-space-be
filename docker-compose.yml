@@ -287,6 +287,7 @@ services:
       context: .
       dockerfile: src/Services/Assessment/ToeicSpace.Assessment.API/Dockerfile
     environment:
+      AdminAudit__IdentityBaseUrl: http://identity-api:8080/
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
       ASPNETCORE_HTTP_PORTS: 8080
       DOTNET_gcServer: "0"
@@ -396,6 +397,7 @@ services:
       context: .
       dockerfile: src/Services/Content/ToeicSpace.Content.API/Dockerfile
     environment:
+      AdminAudit__IdentityBaseUrl: http://identity-api:8080/
       RabbitMQ__Host: messagebroker
       RabbitMQ__VirtualHost: ${RABBITMQ_VHOST:-/}
       RabbitMQ__Username: ${RABBITMQ_USER}
@@ -461,6 +463,7 @@ services:
       context: .
       dockerfile: src/Services/Payment/ToeicSpace.Payment.API/Dockerfile
     environment:
+      AdminAudit__IdentityBaseUrl: http://identity-api:8080/
       RabbitMQ__Host: messagebroker
       RabbitMQ__VirtualHost: ${RABBITMQ_VHOST:-/}
       RabbitMQ__Username: ${RABBITMQ_USER}
@@ -521,6 +524,7 @@ services:
       context: .
       dockerfile: src/Services/Classroom/ToeicSpace.Classroom.API/Dockerfile
     environment:
+      AdminAudit__IdentityBaseUrl: http://identity-api:8080/
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
       ASPNETCORE_HTTP_PORTS: 8080
       CloudflareR2__Endpoint: ${R2_ENDPOINT}
@@ -582,6 +586,7 @@ services:
         context: .
         dockerfile: src/Services/Notification/ToeicSpace.Notification.API/Dockerfile
       environment:
+        AdminAudit__IdentityBaseUrl: http://identity-api:8080/
         ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
         ASPNETCORE_HTTP_PORTS: 8080
         SignalR__Mode: ${NOTIFICATION_SIGNALR_MODE:-Redis}

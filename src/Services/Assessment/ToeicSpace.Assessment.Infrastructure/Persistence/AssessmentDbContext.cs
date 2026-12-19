@@ -162,7 +162,7 @@ public class AssessmentDbContext : DbContext, IAssessmentDbContext
             // Abort rather than locking more questions after passages (which reverses lock order).
             if (await ToeicQuestions.AnyAsync(q => q.TestId == testId && !questionIds.Contains(q.Id), cancellationToken)
                 || await ToeicPassages.AnyAsync(p => p.TestId == testId && !passageIds.Contains(p.Id), cancellationToken))
-                throw AppException.Conflict("Test content changed during deletion. Reload and try again.", ErrorCodes.ConcurrencyConflict);
+                throw AppException.Conflict("Test content changed during the operation. Reload and try again.", ErrorCodes.ConcurrencyConflict);
         }, async () =>
         {
             if (!Database.IsRelational())
@@ -215,6 +215,7 @@ public class AssessmentDbContext : DbContext, IAssessmentDbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        ToeicSpace.BuildingBlocks.Auditing.AdminAuditEntry.Configure(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AssessmentDbContext).Assembly);
         base.OnModelCreating(modelBuilder);
     }

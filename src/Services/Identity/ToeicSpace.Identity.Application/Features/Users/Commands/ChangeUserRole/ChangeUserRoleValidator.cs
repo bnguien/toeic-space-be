@@ -10,5 +10,9 @@ public sealed class ChangeUserRoleValidator : AbstractValidator<ChangeUserRoleCo
         RuleFor(command => command.Role)
             .Must(role => UserAdministrationRules.TryParseRole(role, out _))
             .WithMessage("Role must be User, Teacher or Admin.");
+
+        RuleFor(command => command.ExpectedRole)
+            .Must(role => role is null || UserAdministrationRules.TryParseRole(role, out _))
+            .WithMessage("Expected role must be User, Teacher or Admin.");
     }
 }

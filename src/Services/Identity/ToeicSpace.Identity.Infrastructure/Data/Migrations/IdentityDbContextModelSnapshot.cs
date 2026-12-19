@@ -22,6 +22,81 @@ namespace ToeicSpace.Identity.Infrastructure.Data.Migrations
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
+            modelBuilder.Entity("ToeicSpace.BuildingBlocks.Auditing.AdminAuditEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("EntityId")
+                        .IsRequired()
+                        .HasMaxLength(192)
+                        .HasColumnType("varchar(192)");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("NewValue")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("PreviousValue")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId", "OccurredAt");
+
+                    b.HasIndex("EntityType", "EntityId", "OccurredAt");
+
+                    b.HasIndex("OccurredAt", "Id");
+
+                    b.ToTable("AdminAuditLogs");
+                });
+
+            modelBuilder.Entity("ToeicSpace.Identity.Domain.Entities.SystemSettings", b =>
+                {
+                    b.Property<int>("Id").HasColumnType("int");
+                    b.Property<bool>("AllowEmailRegistration").HasColumnType("tinyint(1)");
+                    b.Property<bool>("AllowTeacherApplications").HasColumnType("tinyint(1)");
+                    b.Property<string>("TeacherInstructions").IsRequired().HasMaxLength(500).HasColumnType("varchar(500)");
+                    b.Property<DateTime?>("UpdatedAt").HasColumnType("datetime(6)");
+                    b.Property<int>("Version").IsConcurrencyToken().HasColumnType("int");
+                    b.HasKey("Id");
+                    b.ToTable("SystemSettings");
+                });
+
+            modelBuilder.Entity("ToeicSpace.Identity.Domain.Entities.TeacherApplication", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("char(36)");
+                    b.Property<string>("ReviewNote").HasMaxLength(500).HasColumnType("varchar(500)");
+                    b.Property<DateTime?>("ReviewedAt").HasColumnType("datetime(6)");
+                    b.Property<Guid?>("ReviewedBy").HasColumnType("char(36)");
+                    b.Property<string>("Statement").IsRequired().HasMaxLength(1500).HasColumnType("varchar(1500)");
+                    b.Property<string>("Status").IsRequired().IsConcurrencyToken().HasMaxLength(16).HasColumnType("varchar(16)");
+                    b.Property<DateTime>("SubmittedAt").HasColumnType("datetime(6)");
+                    b.Property<Guid>("UserId").HasColumnType("char(36)");
+                    b.HasKey("Id");
+                    b.HasIndex("UserId", "SubmittedAt");
+                    b.HasIndex("Status", "SubmittedAt", "Id");
+                    b.ToTable("TeacherApplications");
+                });
+
             modelBuilder.Entity("ToeicSpace.Identity.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -100,6 +175,8 @@ namespace ToeicSpace.Identity.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("Status", "CreatedAt");
+
+                    b.HasIndex("Role", "DeletedAt", "FullName", "Id");
 
                     b.ToTable("Users", (string)null);
                 });

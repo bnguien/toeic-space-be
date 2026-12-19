@@ -1,3 +1,4 @@
+using ToeicSpace.BuildingBlocks.Auditing;
 using ToeicSpace.Classroom.API.Hubs;
 using System.Text.Json.Serialization;
 using Hangfire;
@@ -46,6 +47,8 @@ if (!seedClassroomDemo)
         });
     });
 }
+builder.Services.AddAdminAudit<ToeicSpace.Classroom.Infrastructure.Persistence.ClassroomDbContext>(
+    builder.Configuration["AdminAudit:IdentityBaseUrl"]);
 var app = builder.Build();
 if (seedClassroomDemo)
 {
@@ -88,6 +91,7 @@ app.MapClassroomHub();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapAdminAudit<ToeicSpace.Classroom.Infrastructure.Persistence.ClassroomDbContext>();
 app.Run();
 
 public partial class Program;

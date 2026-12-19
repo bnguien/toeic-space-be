@@ -31,6 +31,17 @@ public sealed class UpdateTestStatusHandler : IRequestHandler<UpdateTestStatusCo
         UpdateTestStatusCommand request,
         CancellationToken cancellationToken)
     {
+        // Keep publication checks and the status change atomic with question/placement edits.
+        var result = await _context.ExecuteTestContentUpdateAsync(request.Id,
+            (_, _) => UpdateAsync(request, cancellationToken), cancellationToken);
+        await _cacheInvalidator.InvalidateTestsAsync([request.Id], cancellationToken);
+        return result;
+    }
+
+    private async Task<TestDetailDto> UpdateAsync(
+        UpdateTestStatusCommand request,
+        CancellationToken cancellationToken)
+    {
         var test = await _context.ToeicTests
             .FirstOrDefaultAsync(item => item.Id == request.Id, cancellationToken)
             ?? throw AppException.NotFound(nameof(ToeicTest), request.Id);
@@ -49,8 +60,6 @@ public sealed class UpdateTestStatusHandler : IRequestHandler<UpdateTestStatusCo
 
         test.Status = request.Status;
         await _context.SaveChangesAsync(cancellationToken);
-
-        await _cacheInvalidator.InvalidateTestsAsync([test.Id], cancellationToken);
 
         _logger.LogInformation(
             "Changed status of test {TestId} to {Status}",

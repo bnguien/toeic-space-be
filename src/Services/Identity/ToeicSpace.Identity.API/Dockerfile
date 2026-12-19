@@ -15,6 +15,8 @@ COPY ["src/BuildingBlocks/ToeicSpace.BuildingBlocks.Messaging/ToeicSpace.Buildin
 COPY ["src/BuildingBlocks/ToeicSpace.BuildingBlocks.Security/ToeicSpace.BuildingBlocks.Security.csproj", "src/BuildingBlocks/ToeicSpace.BuildingBlocks.Security/"]
 COPY ["src/BuildingBlocks/ToeicSpace.BuildingBlocks.Storage/ToeicSpace.BuildingBlocks.Storage.csproj", "src/BuildingBlocks/ToeicSpace.BuildingBlocks.Storage/"]
 
+COPY ["src/BuildingBlocks/ToeicSpace.BuildingBlocks.Auditing/ToeicSpace.BuildingBlocks.Auditing.csproj", "src/BuildingBlocks/ToeicSpace.BuildingBlocks.Auditing/"]
+
 RUN dotnet restore "src/Services/Identity/ToeicSpace.Identity.API/ToeicSpace.Identity.API.csproj"
 
 COPY . .

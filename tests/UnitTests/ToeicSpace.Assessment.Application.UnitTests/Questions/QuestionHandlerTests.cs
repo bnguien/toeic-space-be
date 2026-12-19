@@ -86,6 +86,37 @@ public class QuestionHandlerTests
     }
 
     [Fact]
+    public async Task Update_SplitTranscript_ShouldRoundTripAndKeepOriginalMarkup()
+    {
+        using var database = new TestDatabase();
+        var passage = database.AddPassage(null, ToeicPart.Part3);
+        var question = database.AddQuestion(null, ToeicPart.Part3, null, passage.Id);
+        const string stored = "Hello<hr/><br/>Xin chào";
+        question.Transcript = stored;
+        await database.Context.SaveChangesAsync();
+        var command = UpdateFrom(question, question.Version) with
+        {
+            Transcript = "Hello",
+            TranscriptTranslation = "Xin chào",
+            Topic = "Greeting"
+        };
+        var handler = UpdateHandler(database);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+        result.Transcript.Should().Be("Hello");
+        result.TranscriptTranslation.Should().Be("Xin chào");
+        database.Context.ToeicQuestions.Single().Transcript.Should().Be(stored);
+
+        var edited = await handler.Handle(command with
+        {
+            ExpectedVersion = result.Version,
+            TranscriptTranslation = "Chào bạn"
+        }, CancellationToken.None);
+        edited.Transcript.Should().Be("Hello");
+        edited.TranscriptTranslation.Should().Be("Chào bạn");
+    }
+
+    [Fact]
     public async Task Update_AnswerKeyOfAnsweredQuestion_ShouldBeLocked()
     {
         using var database = new TestDatabase();
