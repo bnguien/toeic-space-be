@@ -6,6 +6,7 @@ namespace ToeicSpace.Content.Domain.Entities;
 public sealed class Course
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid? TeacherId { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string Slug { get; set; } = string.Empty;

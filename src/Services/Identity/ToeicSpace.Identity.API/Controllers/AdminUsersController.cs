@@ -17,10 +17,12 @@ using ToeicSpace.Identity.Application.Features.Users.Queries.GetUserById;
 using ToeicSpace.Identity.Application.Features.Users.Queries.GetUserStatistics;
 using ToeicSpace.Identity.Application.Features.Users.Queries.GetUsers;
 using ToeicSpace.Identity.Domain.Exceptions;
+using ToeicSpace.Identity.Infrastructure.Persistence.Interceptors;
 
 namespace ToeicSpace.Identity.API.Controllers;
 
 [ApiController]
+[AuditUserChanges]
 [Route("api/v1/admin/users")]
 [Produces("application/json")]
 [Authorize(Roles = AdministratorRole)]
@@ -52,7 +54,8 @@ public sealed class AdminUsersController : ControllerBase
                 request.Deleted,
                 request.Sort,
                 request.Page,
-                request.PageSize),
+                request.PageSize,
+                request.Compact),
             cancellationToken);
 
         return Ok(result);
@@ -108,6 +111,7 @@ public sealed class AdminUsersController : ControllerBase
             cancellationToken));
 
     [HttpPut("{userId:guid}/role")]
+    [Authorize(Policy = ToeicSpace.BuildingBlocks.Auditing.AdminAuditApi.Policy)]
     [SwaggerOperation(
         Summary = "Change the role",
         Description = "Ends every session of the user. The last active administrator cannot be demoted.")]
@@ -117,7 +121,7 @@ public sealed class AdminUsersController : ControllerBase
         [FromBody] ChangeUserRoleRequest request,
         CancellationToken cancellationToken)
         => Ok(await _mediator.Send(
-            new ChangeUserRoleCommand(ActorId(), userId, request.Role),
+            new ChangeUserRoleCommand(ActorId(), userId, request.Role, request.ExpectedRole),
             cancellationToken));
 
     [HttpPut("{userId:guid}/status")]
@@ -129,9 +133,12 @@ public sealed class AdminUsersController : ControllerBase
         Guid userId,
         [FromBody] ChangeUserStatusRequest request,
         CancellationToken cancellationToken)
-        => Ok(await _mediator.Send(
+    {
+        IdentityAuditProfile.SetReason(HttpContext, request.Reason);
+        return Ok(await _mediator.Send(
             new ChangeUserStatusCommand(ActorId(), userId, request.Status),
             cancellationToken));
+    }
 
     [HttpPost("{userId:guid}/sessions/revoke")]
     [SwaggerOperation(Summary = "Sign the user out on every device")]

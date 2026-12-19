@@ -33,6 +33,8 @@ public interface IQuestionContent
 
     string? Transcript { get; }
 
+    string? TranscriptTranslation => null;
+
     QuestionDifficulty DifficultyLevel { get; }
 
     string? Topic { get; }

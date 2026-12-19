@@ -30,4 +30,7 @@
     <UserSecretsId>toeicspace-assessment-local</UserSecretsId>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../../../BuildingBlocks/ToeicSpace.BuildingBlocks.Auditing/ToeicSpace.BuildingBlocks.Auditing.csproj" />
+  </ItemGroup>
 </Project>

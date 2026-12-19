@@ -5,11 +5,13 @@ using ToeicSpace.Content.Application.DTOs.Videos;
 using ToeicSpace.Content.Application.Features.VideoImport.Commands.ImportVideoData;
 using ToeicSpace.Content.Application.Models.Videos;
 using ToeicSpace.Content.Domain.Exceptions;
+using ToeicSpace.Content.Infrastructure.Persistence.Interceptors;
 
 namespace ToeicSpace.Content.API.Controllers;
 
 /// <summary>Admin import of <c>data/videos</c> (catalog.json, subtitles-NN.json.gz).</summary>
 [ApiController]
+[AuditImport("Videos")]
 [Route("api/v1/videos/admin")]
 [Authorize(Policy = "Admin")]
 public sealed class AdminVideosController(ISender sender) : ControllerBase

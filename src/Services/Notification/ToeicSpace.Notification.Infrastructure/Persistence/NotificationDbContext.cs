@@ -10,6 +10,7 @@ public sealed class NotificationDbContext(DbContextOptions<NotificationDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasCharSet("utf8mb4").UseCollation("utf8mb4_0900_ai_ci");
+        ToeicSpace.BuildingBlocks.Auditing.AdminAuditEntry.Configure(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(NotificationDbContext).Assembly);
     }
 

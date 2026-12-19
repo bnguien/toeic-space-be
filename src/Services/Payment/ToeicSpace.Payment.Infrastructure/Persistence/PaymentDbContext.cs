@@ -14,6 +14,7 @@ public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         PendingNotification.Configure(modelBuilder);
+        ToeicSpace.BuildingBlocks.Auditing.AdminAuditEntry.Configure(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PaymentDbContext).Assembly);
     }
 }

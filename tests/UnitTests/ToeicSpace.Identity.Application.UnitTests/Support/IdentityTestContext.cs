@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using ToeicSpace.Identity.Application.Common.Sessions;
 using ToeicSpace.Identity.Application.Features.Authentication.Commands.Login;
@@ -78,7 +79,7 @@ public sealed class IdentityTestContext : IAsyncDisposable
 
     public SessionIssuer SessionIssuer { get; }
 
-    public static async Task<IdentityTestContext> CreateAsync()
+    public static async Task<IdentityTestContext> CreateAsync(params IInterceptor[] interceptors)
     {
         var connection = new SqliteConnection("DataSource=:memory:");
         await connection.OpenAsync();
@@ -86,6 +87,7 @@ public sealed class IdentityTestContext : IAsyncDisposable
         var dbContext = new IdentityDbContext(
             new DbContextOptionsBuilder<IdentityDbContext>()
                 .UseSqlite(connection)
+                .AddInterceptors(interceptors)
                 .Options);
 
         await dbContext.Database.EnsureCreatedAsync();

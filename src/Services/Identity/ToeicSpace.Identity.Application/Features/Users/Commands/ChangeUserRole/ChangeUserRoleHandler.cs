@@ -3,6 +3,7 @@ using ToeicSpace.Identity.Application.DTOs.Users;
 using ToeicSpace.Identity.Application.Interfaces.Persistence;
 using ToeicSpace.Identity.Application.Services;
 using ToeicSpace.Identity.Domain.Enums;
+using ToeicSpace.Identity.Domain.Exceptions;
 
 namespace ToeicSpace.Identity.Application.Features.Users.Commands.ChangeUserRole;
 
@@ -37,6 +38,11 @@ public sealed class ChangeUserRoleHandler
         {
             var user = await UserAdministrationRules.GetExistingAsync(_userRepository, request.UserId, ct);
             UserAdministrationRules.EnsureNotDeleted(user);
+            if (request.ExpectedRole is not null &&
+                (!UserAdministrationRules.TryParseRole(request.ExpectedRole, out var expected) || user.Role != expected))
+            {
+                throw AppException.Conflict("Reload the current role.", ErrorCodes.ConcurrentUserUpdate);
+            }
 
             if (user.Role == role)
             {
@@ -48,6 +54,7 @@ public sealed class ChangeUserRoleHandler
                 await UserAdministrationRules.EnsureAnotherAdministratorRemainsAsync(_userRepository, user, ct);
             }
 
+            await UserAdministrationRules.EnsureActiveAdministratorAsync(_userRepository, request.ActorId, ct);
             var previousRole = user.Role;
             user.Role = role;
             await _userRepository.SaveChangesAsync(ct);

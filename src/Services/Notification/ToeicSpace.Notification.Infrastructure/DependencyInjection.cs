@@ -6,6 +6,8 @@ using ToeicSpace.Notification.Application.Interfaces;
 using ToeicSpace.Notification.Infrastructure.Consumers;
 using ToeicSpace.Notification.Infrastructure.Persistence;
 using ToeicSpace.Notification.Infrastructure.Persistence.Repositories;
+using ToeicSpace.BuildingBlocks.Auditing;
+using ToeicSpace.Notification.Infrastructure.Persistence.Interceptors;
 
 namespace ToeicSpace.Notification.Infrastructure;
 
@@ -17,6 +19,7 @@ public static class DependencyInjection
         if (string.IsNullOrWhiteSpace(connection))
             throw new InvalidOperationException("NotificationDatabase connection string is required.");
 
+        services.AddSingleton<AdminAuditProfile, NotificationAuditProfile>();
         services.AddDbContext<NotificationDbContext>(options => NotificationDbContext.Configure(options, connection));
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddMessagingBus(config, messaging =>

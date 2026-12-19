@@ -77,6 +77,7 @@ public sealed class ClassSessionsController(ISender sender) : ControllerBase
     public Task<SessionView> Complete(Guid id, CancellationToken ct) =>
         sender.Send(new CompleteSessionCommand(id, ActorId, IsAdmin), ct);
 
+    [Authorize(Policy = ToeicSpace.BuildingBlocks.Auditing.AdminAuditApi.Policy)]
     [HttpGet("{id:guid}/audit"), Authorize(Policy = AuthorizationPolicies.SessionAudit)]
     public Task<IReadOnlyList<SessionAuditView>> Audit(Guid id, CancellationToken ct) =>
         sender.Send(new GetSessionAuditQuery(id), ct);

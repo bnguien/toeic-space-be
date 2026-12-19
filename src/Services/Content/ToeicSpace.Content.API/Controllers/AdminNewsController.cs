@@ -4,11 +4,13 @@ using Microsoft.AspNetCore.Mvc;
 using ToeicSpace.Content.Application.DTOs.News;
 using ToeicSpace.Content.Application.Features.NewsImport.Commands.ImportNewsArticles;
 using ToeicSpace.Content.Domain.Exceptions;
+using ToeicSpace.Content.Infrastructure.Persistence.Interceptors;
 
 namespace ToeicSpace.Content.API.Controllers;
 
 /// <summary>Admin import of <c>data/news</c>: articles documents and cover images.</summary>
 [ApiController]
+[AuditImport("News")]
 [Route("api/v1/news/admin")]
 [Authorize(Policy = "Admin")]
 public sealed class AdminNewsController(ISender sender) : ControllerBase

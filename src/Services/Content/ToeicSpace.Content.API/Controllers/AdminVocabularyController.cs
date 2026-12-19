@@ -4,11 +4,13 @@ using Microsoft.AspNetCore.Mvc;
 using ToeicSpace.Content.Application.DTOs.VocabularyImport;
 using ToeicSpace.Content.Application.Features.VocabularyImport.Commands.ImportVocabularyStages;
 using ToeicSpace.Content.Domain.Exceptions;
+using ToeicSpace.Content.Infrastructure.Persistence.Interceptors;
 
 namespace ToeicSpace.Content.API.Controllers;
 
 /// <summary>Admin import of the roadmap stage files from <c>data/vocabulary</c>.</summary>
 [ApiController]
+[AuditImport("Vocabulary")]
 [Route("api/v1/admin/vocabulary")]
 [Authorize(Policy = "Admin")]
 public sealed class AdminVocabularyController(ISender sender) : ControllerBase

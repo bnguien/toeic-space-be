@@ -17,6 +17,8 @@ using ToeicSpace.Identity.Infrastructure.Services.Email;
 using ToeicSpace.Identity.Infrastructure.Services.Security;
 using ToeicSpace.BuildingBlocks.Messaging.MassTransit;
 using ToeicSpace.Identity.Infrastructure.Messaging.Outbox;
+using ToeicSpace.BuildingBlocks.Auditing;
+using ToeicSpace.Identity.Infrastructure.Persistence.Interceptors;
 
 namespace ToeicSpace.Identity.Infrastructure;
 
@@ -31,6 +33,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException(
                 "Connection string 'IdentityDatabase' was not found.");
 
+        services.AddSingleton<AdminAuditProfile, IdentityAuditProfile>();
         services.AddDbContext<IdentityDbContext>(options =>
             options.UseMySql(
                 connectionString,

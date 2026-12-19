@@ -24,6 +24,8 @@ using ToeicSpace.Classroom.Infrastructure.Services.Gradebook;
 using ToeicSpace.Classroom.Infrastructure.Services.Assessment;
 using Hangfire;
 using Hangfire.MySql;
+using ToeicSpace.BuildingBlocks.Auditing;
+using ToeicSpace.Classroom.Infrastructure.Persistence.Interceptors;
 
 namespace ToeicSpace.Classroom.Infrastructure;
 
@@ -33,6 +35,7 @@ public static class DependencyInjection
     {
         var connection = config.GetConnectionString("ClassroomDatabase")
             ?? throw new InvalidOperationException("ClassroomDatabase connection string is required.");
+        services.AddSingleton<AdminAuditProfile, ClassroomAuditProfile>();
         services.AddDbContext<ClassroomDbContext>(o => o.UseMySql(connection, new MySqlServerVersion(new Version(8, 4, 0))));
         services.AddCloudflareR2Storage(config);
         services.AddScoped<IClassRepository, ClassRepository>();

@@ -56,6 +56,7 @@ public sealed partial class ClassroomDbContext(DbContextOptions<ClassroomDbConte
     {
         ToeicSpace.BuildingBlocks.NotificationOutbox.PendingNotification.Configure(modelBuilder);
         LmsOutboxMessage.Configure(modelBuilder);
+        ToeicSpace.BuildingBlocks.Auditing.AdminAuditEntry.Configure(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ClassroomDbContext).Assembly);
         base.OnModelCreating(modelBuilder);
     }

@@ -17,4 +17,7 @@
     <Compile Include="../../../BuildingBlocks/NotificationOutbox/NotificationOutbox.cs" Link="Messaging/NotificationOutbox.cs" />
     <Compile Include="../../../BuildingBlocks/SharedOutbox/LmsOutbox.cs" Link="Messaging/LmsOutbox.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../BuildingBlocks/ToeicSpace.BuildingBlocks.Auditing/ToeicSpace.BuildingBlocks.Auditing.csproj" />
+  </ItemGroup>
 </Project>

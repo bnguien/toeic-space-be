@@ -1,3 +1,4 @@
+using ToeicSpace.BuildingBlocks.Auditing;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -99,6 +100,8 @@ public static class NotificationApi
         });
         builder.Services.AddHealthChecks().AddCheck<NotificationDatabaseHealthCheck>("notification-mysql");
 
+        builder.Services.AddAdminAudit<ToeicSpace.Notification.Infrastructure.Persistence.NotificationDbContext>(
+            builder.Configuration["AdminAudit:IdentityBaseUrl"]);
         var app = builder.Build();
         app.UseForwardedHeaders();
         app.UseSecurityHeaders();
@@ -111,6 +114,7 @@ public static class NotificationApi
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapControllers();
+        app.MapAdminAudit<ToeicSpace.Notification.Infrastructure.Persistence.NotificationDbContext>();
         app.MapHub<NotificationHub>(NotificationHub.Path, options => options.CloseOnAuthenticationExpiration = true);
         app.MapHealthChecks("/health").AllowAnonymous();
         return app;

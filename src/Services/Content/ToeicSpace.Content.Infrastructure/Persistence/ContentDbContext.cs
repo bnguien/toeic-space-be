@@ -51,6 +51,7 @@ public sealed partial class ContentDbContext(DbContextOptions<ContentDbContext> 
     {
         ToeicSpace.BuildingBlocks.Persistence.LmsOutboxMessage.Configure(modelBuilder);
         PendingNotification.Configure(modelBuilder);
+        ToeicSpace.BuildingBlocks.Auditing.AdminAuditEntry.Configure(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ContentDbContext).Assembly);
         base.OnModelCreating(modelBuilder);
     }

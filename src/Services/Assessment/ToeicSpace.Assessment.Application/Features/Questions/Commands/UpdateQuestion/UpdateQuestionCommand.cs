@@ -25,4 +25,5 @@ public sealed record UpdateQuestionCommand(
     QuestionDifficulty DifficultyLevel = QuestionDifficulty.Medium,
     string? Topic = null,
     int OrderIndex = 0,
-    bool PreferAiExplanation = false) : IRequest<QuestionDetailDto>, IQuestionContent;
+    bool PreferAiExplanation = false,
+    string? TranscriptTranslation = null) : IRequest<QuestionDetailDto>, IQuestionContent;
