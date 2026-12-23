@@ -11,7 +11,9 @@ namespace ToeicSpace.Identity.Application.Tests;
 
 internal sealed class FakeUserRepository : IUserRepository
 {
-    public Task<bool> IsEmailRegistrationOpenAsync(CancellationToken ct) => Task.FromResult(true);
+    public bool EmailRegistrationOpen { get; init; } = true;
+
+    public Task<bool> IsEmailRegistrationOpenAsync(CancellationToken ct) => Task.FromResult(EmailRegistrationOpen);
 
     public List<User> Users { get; } = [];
 
