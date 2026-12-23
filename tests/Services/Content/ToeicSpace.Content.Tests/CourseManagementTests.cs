@@ -12,6 +12,7 @@ using ToeicSpace.Content.Application.Features.Courses.Commands.RestoreCourse;
 using ToeicSpace.Content.Application.Features.Courses.Commands.UpdateCourse;
 using ToeicSpace.Content.Application.Features.Courses.Queries.GetCourses;
 using ToeicSpace.Content.Application.Features.Courses.Queries.GetCourseById;
+using ToeicSpace.Content.Application.Features.Courses.Queries.GetTeacherCourses;
 using ToeicSpace.Content.Domain.Entities;
 using ToeicSpace.Content.Domain.Enums;
 using ToeicSpace.Content.Domain.Exceptions;
@@ -56,6 +57,27 @@ public sealed class CourseManagementTests
         var indexes = db.Model.FindEntityType(typeof(Course))!.GetIndexes();
         Assert.True(indexes.Single(x => x.Properties.Count == 1 && x.Properties[0].Name == "Code").IsUnique);
         Assert.True(indexes.Single(x => x.Properties.Count == 1 && x.Properties[0].Name == "Slug").IsUnique);
+    }
+
+    [Fact]
+    public async Task Teacher_course_results_keep_assignment_filters_and_version()
+    {
+        await using var db = NewDb();
+        var course = await Creator(db).Handle(Create(), default);
+        var query = new GetTeacherCoursesHandler(new TeacherCourseReader(db));
+        var unassigned = await query.Handle(new(null, null, true, 1, 20), default);
+        Assert.Equal(course.Id, Assert.Single(unassigned.Items).Id);
+
+        var teacher = Guid.NewGuid();
+        var tracked = await db.Courses.SingleAsync();
+        tracked.TeacherId = teacher;
+        tracked.Version++;
+        await db.SaveChangesAsync();
+
+        var assigned = await query.Handle(new("LR", teacher, false, 1, 20), default);
+        Assert.Equal(tracked.Version, Assert.Single(assigned.Items).Version);
+        Assert.Equal(teacher, assigned.Items.Single().TeacherId);
+        Assert.Empty((await query.Handle(new(null, null, true, 1, 20), default)).Items);
     }
 
     [Fact]

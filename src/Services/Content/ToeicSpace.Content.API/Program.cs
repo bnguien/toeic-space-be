@@ -1,3 +1,4 @@
+using ToeicSpace.BuildingBlocks.Auditing;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using ToeicSpace.BuildingBlocks.Security.Extensions;
@@ -51,6 +52,8 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+builder.Services.AddAdminAudit<ToeicSpace.Content.Infrastructure.Persistence.ContentDbContext>(
+    builder.Configuration["AdminAudit:IdentityBaseUrl"]);
 var app = builder.Build();
 
 app.UseForwardedHeaders();
@@ -70,5 +73,6 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+app.MapAdminAudit<ToeicSpace.Content.Infrastructure.Persistence.ContentDbContext>();
 
 app.Run();

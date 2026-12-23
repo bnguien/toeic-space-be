@@ -79,6 +79,7 @@ public sealed class DeleteTestHandler : IRequestHandler<DeleteTestCommand>
             {
                 question.TestId = null;
                 question.QuestionNumber = null;
+                question.IncreaseVersion();
                 await _eventPublisher.PublishAsync(QuestionIntegrationEvents.Updated(question, now), cancellationToken);
             }
             else

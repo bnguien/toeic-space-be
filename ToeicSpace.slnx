@@ -4,6 +4,7 @@
     <Project Path="src/ApiGateways/ToeicSpace.ApiGateway/ToeicSpace.ApiGateway.csproj" />
   </Folder>
   <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/ToeicSpace.BuildingBlocks.Auditing/ToeicSpace.BuildingBlocks.Auditing.csproj" />
     <Project Path="src/BuildingBlocks/ToeicSpace.BuildingBlocks.Messaging/ToeicSpace.BuildingBlocks.Messaging.csproj" />
     <Project Path="src/BuildingBlocks/ToeicSpace.BuildingBlocks.Security/ToeicSpace.BuildingBlocks.Security.csproj" />
     <Project Path="src/BuildingBlocks/ToeicSpace.BuildingBlocks.Storage/ToeicSpace.BuildingBlocks.Storage.csproj" />

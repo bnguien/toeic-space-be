@@ -5,11 +5,13 @@ using Microsoft.AspNetCore.Mvc;
 using ToeicSpace.Content.Application.DTOs.DictationImport;
 using ToeicSpace.Content.Application.Features.DictationImport.Commands.ImportDictationPacks;
 using ToeicSpace.Content.Domain.Exceptions;
+using ToeicSpace.Content.Infrastructure.Persistence.Interceptors;
 
 namespace ToeicSpace.Content.API.Controllers;
 
 /// <summary>Admin import of the pack files from <c>data/dictation</c> (.json or .json.gz).</summary>
 [ApiController]
+[AuditImport("Dictation")]
 [Route("api/v1/dictation/admin")]
 [Authorize(Policy = "Admin")]
 public sealed class AdminDictationController(ISender sender) : ControllerBase

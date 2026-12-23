@@ -9,4 +9,5 @@ namespace ToeicSpace.Identity.Application.Features.Users.Commands.ChangeUserRole
 public sealed record ChangeUserRoleCommand(
     Guid ActorId,
     Guid UserId,
-    string Role) : IRequest<ManagedUserDetailResult>;
+    string Role,
+    string? ExpectedRole = null) : IRequest<ManagedUserDetailResult>;

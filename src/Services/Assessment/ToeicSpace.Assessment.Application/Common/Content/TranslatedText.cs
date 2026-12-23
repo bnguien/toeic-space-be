@@ -22,6 +22,35 @@ public static partial class TranslatedText
     public static string? TranscriptTranslation(string? transcript)
         => Split(transcript, TranscriptSeparator()).Translation;
 
+    public static bool HasPassageSeparator(string? content)
+        => content != null && PassageSeparator().IsMatch(content);
+
+    public static bool HasTranscriptSeparator(string? transcript)
+        => transcript != null && TranscriptSeparator().IsMatch(transcript);
+
+    // Older imports and internal callers already supply the combined value. A detail editor
+    // sends both halves separately. Preserve the original markup on metadata-only edits.
+    public static string? CombinePassage(string? text, string? translation, string? stored)
+        => Combine(text, translation, stored, PassageSeparator(), "<translation_split>");
+
+    public static string? CombineTranscript(string? text, string? translation, string? stored)
+        => Combine(text, translation, stored, TranscriptSeparator(), "<hr>");
+
+    private static string? Combine(string? text, string? translation, string? stored, Regex separator, string marker)
+    {
+        var original = NullIfBlank(text ?? string.Empty);
+        var translated = NullIfBlank(translation ?? string.Empty);
+        if (translated is null)
+        {
+            return original;
+        }
+
+        var previous = Split(stored, separator);
+        return previous.Text == original && previous.Translation == translated
+            ? stored
+            : original + marker + translated;
+    }
+
     private static (string? Text, string? Translation) Split(string? value, Regex separator)
     {
         if (string.IsNullOrWhiteSpace(value))

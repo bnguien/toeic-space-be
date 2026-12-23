@@ -11,6 +11,7 @@ using ToeicSpace.Assessment.Infrastructure.Persistence.Search;
 using ToeicSpace.Assessment.Infrastructure.Services.Analytics;
 using ToeicSpace.Assessment.Infrastructure.Services.Attempts;
 using ToeicSpace.Assessment.Infrastructure.Services.Caching;
+using ToeicSpace.BuildingBlocks.Auditing;
 using ToeicSpace.BuildingBlocks.Messaging;
 using ToeicSpace.BuildingBlocks.Messaging.MassTransit;
 
@@ -33,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<IAttemptMediaStore, RetainedAttemptMediaStore>();
         services.AddHostedService<PracticeAttemptCleanupWorker>();
         services.AddScoped<AuditableEntityInterceptor>();
+        services.AddSingleton<AdminAuditProfile, ExamBankAuditProfile>();
 
         services.AddDbContext<AssessmentDbContext>((serviceProvider, options) =>
         {

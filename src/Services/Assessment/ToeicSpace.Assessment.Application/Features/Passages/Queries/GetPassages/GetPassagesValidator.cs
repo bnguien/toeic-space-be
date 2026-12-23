@@ -12,5 +12,8 @@ public sealed class GetPassagesValidator : AbstractValidator<GetPassagesQuery>
 
         RuleFor(query => query.Part)
             .IsInEnum();
+
+        RuleFor(query => query.Search)
+            .MaximumLength(200);
     }
 }

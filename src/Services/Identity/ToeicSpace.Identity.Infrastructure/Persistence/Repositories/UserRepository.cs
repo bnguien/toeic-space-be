@@ -17,6 +17,9 @@ public sealed class UserRepository : IUserRepository
         _dbContext = dbContext;
     }
 
+    public async Task<bool> IsEmailRegistrationOpenAsync(CancellationToken ct) =>
+        !await _dbContext.SystemSettings.AsNoTracking().AnyAsync(x => x.Id == 1 && !x.AllowEmailRegistration, ct);
+
     public Task<bool> EmailExistsAsync(
         string email,
         CancellationToken cancellationToken)
@@ -151,8 +154,8 @@ public sealed class UserRepository : IUserRepository
                 (user.Phone != null && user.Phone.Contains(search)));
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
-
+        var filtered = query;
+        var offset = (criteria.Page - 1) * criteria.PageSize;
         // The ID tie-breaker keeps paging stable when several users share a timestamp or name.
         query = criteria.Sort switch
         {
@@ -167,25 +170,35 @@ public sealed class UserRepository : IUserRepository
             _ => query.OrderByDescending(user => user.CreatedAt).ThenBy(user => user.Id)
         };
 
-        var items = await query
-            .Skip((criteria.Page - 1) * criteria.PageSize)
-            .Take(criteria.PageSize)
-            .Select(user => new ManagedUserResult(
-                user.Id,
-                user.FullName,
-                user.Email,
+        var page = query.Skip(offset).Take(criteria.PageSize);
+        // Keep token aggregation out of the expression tree for directory lookups.
+        var rows = criteria.Compact
+            ? page.Select(user => new { user, Phone = (string?)null, LastActiveAt = (DateTime?)null })
+            : page.Select(user => new
+            {
+                user,
                 user.Phone,
-                user.AvatarUrl,
-                user.Role.ToString(),
-                user.Status.ToString(),
-                user.EmailVerifiedAt != null,
-                user.CreatedAt,
-                user.DeletedAt,
-                _dbContext.UserTokens
+                LastActiveAt = _dbContext.UserTokens
                     .Where(token => token.UserId == user.Id && token.Type == TokenType.RefreshToken)
-                    .Max(token => (DateTime?)token.CreatedAt)))
+                    .Max(token => (DateTime?)token.CreatedAt)
+            });
+        var items = await rows.Select(row => new ManagedUserResult(
+                row.user.Id,
+                row.user.FullName,
+                row.user.Email,
+                row.Phone,
+                row.user.AvatarUrl,
+                row.user.Role.ToString(),
+                row.user.Status.ToString(),
+                row.user.EmailVerifiedAt != null,
+                row.user.CreatedAt,
+                row.user.DeletedAt,
+                row.LastActiveAt))
             .ToListAsync(cancellationToken);
 
+        var totalCount = items.Count < criteria.PageSize && (offset == 0 || items.Count > 0)
+            ? offset + items.Count
+            : await filtered.CountAsync(cancellationToken);
         return (items, totalCount);
     }
 
@@ -264,7 +277,7 @@ public sealed class UserRepository : IUserRepository
 
             return result;
         }
-        catch (Exception exception) when (IsLockConflict(exception))
+        catch (Exception exception) when (exception is DbUpdateConcurrencyException || IsLockConflict(exception))
         {
             throw AppException.Conflict(
                 "Another administrator changed this account at the same time. Please try again.",
