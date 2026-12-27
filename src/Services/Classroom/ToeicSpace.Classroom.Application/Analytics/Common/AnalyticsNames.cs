@@ -12,10 +12,10 @@ public static class AnalyticsDimensions
 
     public static readonly IReadOnlyDictionary<string, string> Descriptions = new Dictionary<string, string>
     {
-        [Day] = "Ngày (UTC) dạng yyyy-MM-dd: ngày tạo lớp (class_count) hoặc ngày ghi danh (metric ghi danh).",
+        [Day] = "Ngày (UTC) dạng yyyy-MM-dd: ngày tạo lớp (class_count) hoặc ngày ghi danh (metric ghi danh). Metric buổi học và điểm danh dùng ngày Việt Nam của giờ bắt đầu buổi.",
         [Week] = "Tuần ISO (UTC), giá trị là ngày thứ Hai đầu tuần, dạng yyyy-MM-dd; cùng mốc thời gian với day.",
         [Month] = "Tháng (UTC) dạng yyyy-MM: ngày tạo lớp, ngày ghi danh, hoặc ngày bắt đầu lớp (StartDate) tuỳ metric.",
-        [Status] = "Trạng thái: lớp (Draft, Active, Completed, Archived) hoặc ghi danh (Active, Withdrawn) tuỳ metric.",
+        [Status] = "Trạng thái: lớp (Draft, Active, Completed, Archived) , ghi danh (Active, Withdrawn) hoặc buổi học (Scheduled, Completed, Cancelled) tuỳ metric.",
         [Class] = "ID lớp (xem labels để có mã lớp).",
         [Teacher] = "Mã ẩn danh của giáo viên: 8 ký tự hex đầu của SHA-256, không phải ID và không có nhãn."
     };

@@ -3,6 +3,7 @@ using ToeicSpace.BuildingBlocks.Messaging.MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ToeicSpace.Payment.Application.Interfaces.Services;
 using ToeicSpace.Payment.Application.Interfaces.Repositories;
 using ToeicSpace.Payment.Infrastructure.Persistence;
@@ -31,6 +32,9 @@ public static class DependencyInjection
         services.AddScoped<CouponReservationRepository>();
         services.AddScoped<IPaymentReadRepository, PaymentReadRepository>();
         services.AddScoped<ICouponReadRepository, CouponReadRepository>();
+        services.AddScoped<ISalesAnalyticsRepository, SalesAnalyticsRepository>();
+        services.AddScoped<ICourseTitleReader>(provider => provider.GetRequiredService<ContentCheckoutClient>());
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<ISePayWebhookProcessor, SePayWebhookProcessor>();
         services.AddScoped<OrderMaintenanceRunner>();

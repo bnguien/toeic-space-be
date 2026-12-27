@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ToeicSpace.Classroom.Application.Analytics.Common;
 using ToeicSpace.Classroom.Application.Interfaces.Repositories;
+using ToeicSpace.Classroom.Domain.Entities;
 using ToeicSpace.Classroom.Domain.Enums;
 
 namespace ToeicSpace.Classroom.Infrastructure.Persistence.Repositories;
@@ -132,6 +133,39 @@ public sealed class ClassroomAnalyticsReader : IClassroomAnalyticsReader
             .Select(instructor => new TeacherAssignmentFact(instructor.TeacherId, instructor.ClassId))
             .Take(RowCap)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<SessionFact>> GetSessionsAsync(
+        SessionFactFilter filter,
+        CancellationToken cancellationToken)
+        => await Sessions(filter)
+            .Select(session => new SessionFact(session.ClassId, session.Status, session.StartAt))
+            .Take(RowCap)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<AttendanceFact>> GetAttendanceAsync(
+        SessionFactFilter filter,
+        CancellationToken cancellationToken)
+        => await Sessions(filter)
+            .Where(session => session.Status != SessionStatus.Cancelled)
+            .Join(_context.Set<AttendanceRecord>().AsNoTracking(),
+                session => session.Id,
+                record => record.ClassSessionId,
+                (session, record) => new AttendanceFact(session.ClassId, record.StudentId, record.Status, session.StartAt))
+            .Take(RowCap)
+            .ToListAsync(cancellationToken);
+
+    private IQueryable<ClassSession> Sessions(SessionFactFilter filter)
+    {
+        var query = _context.ClassSessions
+            .AsNoTracking()
+            .Where(session => session.StartAt >= filter.StartFrom && session.StartAt < filter.StartToExclusive)
+            .Where(session => _context.Classes.Any(entity =>
+                entity.Id == session.ClassId && entity.Status != ClassStatus.Deleted));
+
+        return filter.ClassId is { } classId
+            ? query.Where(session => session.ClassId == classId)
+            : query;
     }
 
     public async Task<IReadOnlyDictionary<Guid, string>> GetClassCodesAsync(

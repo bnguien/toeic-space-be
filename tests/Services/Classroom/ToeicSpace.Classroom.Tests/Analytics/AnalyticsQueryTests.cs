@@ -38,6 +38,49 @@ public sealed class AnalyticsQueryTests
     }
 
     [Fact]
+    public async Task SessionCount_UsesVietnamDaysAndKeepsCancelledSessionsApart()
+    {
+        using var database = new AnalyticsDatabase();
+        var open = database.AddClass("A-1");
+        database.AddSession(open.Id, new DateTime(2026, 9, 12, 23, 0, 0, DateTimeKind.Utc)); // 06:00 on the 13th in Vietnam
+        database.AddSession(open.Id, new DateTime(2026, 9, 13, 11, 0, 0, DateTimeKind.Utc), SessionStatus.Cancelled);
+        database.AddSession(open.Id, new DateTime(2026, 9, 13, 18, 0, 0, DateTimeKind.Utc), SessionStatus.Scheduled); // the 14th
+        database.AddSession(database.AddClass("D-1", ClassStatus.Deleted).Id, new DateTime(2026, 9, 13, 11, 0, 0, DateTimeKind.Utc));
+
+        var day = await database.QueryAsync(new QueryAnalyticsQuery("session_count", "status", "2026-09-13", "2026-09-13"));
+        Assert.Equal(["Completed", "Cancelled"], day.Rows.Select(row => row["status"]));
+        Assert.Equal("đã huỷ", day.Labels!["Cancelled"]);
+
+        var byDay = await database.QueryAsync(new QueryAnalyticsQuery("session_count", "day", "2026-09-13", "2026-09-14"));
+        Assert.Equal(["2026-09-13", "2026-09-14"], byDay.Rows.Select(row => row["day"]));
+        Assert.Equal([2.0, 1.0], byDay.Rows.Select(row => row["value"]));
+
+        var none = await database.QueryAsync(new QueryAnalyticsQuery("session_count", null, "2026-09-01", "2026-09-02"));
+        Assert.Equal(0.0, none.Cell(0, "value"));
+    }
+
+    [Fact]
+    public async Task AbsenceRate_ComparesClassesAndHidesSmallGroups()
+    {
+        using var database = new AnalyticsDatabase();
+        var at = new DateTime(2026, 9, 10, 11, 0, 0, DateTimeKind.Utc);
+        var large = database.AddClass("A-1");
+        var small = database.AddClass("A-2");
+        database.MarkAttendance(database.AddSession(large.Id, at), AnalyticsDatabase.Learners(8),
+            AttendanceStatus.Absent, AttendanceStatus.Excused, AttendanceStatus.Late);
+        database.MarkAttendance(database.AddSession(large.Id, at, SessionStatus.Cancelled), AnalyticsDatabase.Learners(8),
+            AttendanceStatus.Absent);
+        database.MarkAttendance(database.AddSession(small.Id, at), AnalyticsDatabase.Learners(2), AttendanceStatus.Absent);
+
+        var result = await database.QueryAsync(new QueryAnalyticsQuery("absence_rate", "class"));
+
+        Assert.Equal(0.25, result.RowWhere("class", large.Id.ToString("D"))["value"]);
+        Assert.Equal(8, result.RowWhere("class", large.Id.ToString("D"))["n"]);
+        Assert.Null(result.RowWhere("class", small.Id.ToString("D"))["value"]);
+        Assert.Equal("A-1", result.Labels![large.Id.ToString("D")]);
+    }
+
+    [Fact]
     public async Task ActiveClasses_CountsOpenClassesByStartMonthWhateverTheRange()
     {
         using var database = new AnalyticsDatabase();

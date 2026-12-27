@@ -165,6 +165,8 @@ nghĩa theo metric: trạng thái lớp hoặc ghi danh), `class_id` (GUID).
 | `withdraw_rate` | Withdrawn / tổng lượt ghi danh của các lớp **bắt đầu** trong khoảng | `Class.StartDate` | ratio (enrollments) | month, class | from, to, class_id | admin | có (theo học viên khác nhau) |
 | `class_size_avg` | Số ghi danh Active trung bình mỗi lớp, trên các lớp bắt đầu trong khoảng (lớp trống = 0) | `Class.StartDate` | learners/class (classes) | month | from, to | admin | có (theo học viên khác nhau) |
 | `teacher_load` | Số lớp đang mở (Draft + Active) mỗi giáo viên đang được phân công, nhiều nhất trước | — (hiện tại) | classes (teachers) | teacher* | — | admin | không |
+| `session_count` | Số buổi học, gồm cả buổi đã huỷ (tách bằng `by=status`) | `ClassSession.StartAt`, **ngày Việt Nam** | sessions (sessions) | day, week, month, status, class | from, to, class_id | admin | không |
+| `absence_rate` | Absent + Excused / tổng lượt điểm danh của các buổi không bị huỷ trong khoảng | `ClassSession.StartAt`, **ngày Việt Nam** | ratio (records) | week, month, class | from, to, class_id | admin | có (theo học viên khác nhau) |
 
 ## Identity — đã chạy
 

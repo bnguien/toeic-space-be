@@ -44,6 +44,26 @@ public sealed class StudentConflictPreviewTests
     }
 
     [Fact]
+    public async Task Listed_sessions_say_which_class_who_teaches_and_the_local_time()
+    {
+        await using var db = NewDb();
+        var teacher = Guid.NewGuid();
+        var cls = AddClass(db, teacher);
+        db.ClassSessions.Add(new ClassSession { ClassId = cls.Id, TeacherId = teacher, Title = "Buổi 7",
+            StartAt = Start, EndAt = Start.AddHours(2), Mode = SessionMode.Online });
+        await db.SaveChangesAsync();
+        var service = new ClassSchedulingService(db, TimeProvider.System, TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh"));
+
+        var session = Assert.Single((await service.ListAsync(Guid.NewGuid(), "Admin", null, null, null,
+            Start.AddHours(-1), Start.AddHours(1), 1, 20, default)).Items);
+
+        Assert.Equal("Class", session.ClassName);
+        Assert.Equal("Teacher", session.TeacherName);
+        Assert.Equal("2026-11-25T16:00:00+07:00", session.StartLocal.ToString("yyyy-MM-ddTHH:mm:sszzz"));
+        Assert.Equal(TimeSpan.FromHours(18), session.EndLocal.TimeOfDay);
+    }
+
+    [Fact]
     public async Task Counts_unique_students_and_pairs_without_double_counting_adjacent_cancelled_or_withdrawn()
     {
         await using var db = NewDb();

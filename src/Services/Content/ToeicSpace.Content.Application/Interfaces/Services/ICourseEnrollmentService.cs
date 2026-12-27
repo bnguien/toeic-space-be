@@ -19,5 +19,6 @@ public interface ICourseEnrollmentService
         bool requiresReservation, CancellationToken ct);
     Task<CourseEnrollment?> StatusAsync(Guid courseId, Guid userId, CancellationToken ct);
     Task<PagedResult<MyCourseDto>> MineAsync(Guid userId, string? search, int page, int pageSize, CancellationToken ct);
+    Task<IReadOnlyDictionary<Guid, string>> TitlesAsync(IReadOnlyCollection<Guid> courseIds, CancellationToken ct);
     Task<PublicLessonPreviewDto> LessonAsync(Guid courseId, Guid lessonId, Guid userId, CancellationToken ct);
 }

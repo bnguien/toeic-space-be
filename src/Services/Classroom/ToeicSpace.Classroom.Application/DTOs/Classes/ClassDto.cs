@@ -18,4 +18,5 @@ public sealed record ClassDto(
     ClassStatus? ArchivedFromStatus,
     string? TeacherName = null,
     Guid? DefaultRoomId = null,
-    int MaxStudents = 30);
+    int MaxStudents = 30,
+    int? ActiveStudents = null);

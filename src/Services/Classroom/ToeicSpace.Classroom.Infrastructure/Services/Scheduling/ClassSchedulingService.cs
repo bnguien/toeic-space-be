@@ -205,23 +205,48 @@ public sealed partial class ClassSchedulingService(ClassroomDbContext db, TimePr
         s.TimeOverridden, s.RoomOverridden, s.TeacherOverridden, s.ModeOverridden
     };
 
-    private async Task<SessionView> ViewAsync(ClassSession s, CancellationToken ct)
+    private async Task<SessionView> ViewAsync(ClassSession s, CancellationToken ct) =>
+        await ViewAsync(s, await NamesAsync([s], ct), ct);
+
+    /// <summary>Names of the classes and teachers of these sessions, by id.</summary>
+    private async Task<Dictionary<Guid, string>> NamesAsync(IReadOnlyCollection<ClassSession> sessions, CancellationToken ct)
+    {
+        var classIds = sessions.Select(s => s.ClassId).Distinct().ToList();
+        var teacherIds = sessions.Select(s => s.TeacherId).Distinct().ToList();
+        var names = await db.Classes.AsNoTracking().Where(c => classIds.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, c => c.Name, ct);
+        foreach (var teacher in await db.Teachers.AsNoTracking().Where(t => teacherIds.Contains(t.TeacherId))
+            .Select(t => new { t.TeacherId, t.Name }).ToListAsync(ct))
+        {
+            names[teacher.TeacherId] = teacher.Name;
+        }
+
+        return names;
+    }
+
+    private async Task<SessionView> ViewAsync(ClassSession s, IReadOnlyDictionary<Guid, string> names, CancellationToken ct)
     {
         var room = s.RoomId is { } id ? await db.Rooms.AsNoTracking().Include(x => x.Center)
             .SingleOrDefaultAsync(x => x.Id == id, ct) : null;
+        var zone = room is null ? classZone : TimeZoneInfo.FindSystemTimeZoneById(room.Center.TimeZoneId);
         return new SessionView(s.Id, s.ClassId, s.ClassScheduleId, s.OriginalLocalDate,
             s.TeacherId, s.Title, s.Description, s.SessionType, Utc(s.StartAt), Utc(s.EndAt),
             s.Mode, s.RoomId, room?.Name, room?.CenterId, room?.Center.Name,
             room?.Center.Address, room?.Center.TimeZoneId, s.Status, s.Notes,
             s.CancellationReason, s.CompletedAt is { } done ? Utc(done) : null,
             s.TimeOverridden, s.RoomOverridden, s.TeacherOverridden, s.ModeOverridden,
-            Utc(s.CreatedAt), Utc(s.UpdatedAt), s.Version);
+            Utc(s.CreatedAt), Utc(s.UpdatedAt), s.Version,
+            names.GetValueOrDefault(s.ClassId), names.GetValueOrDefault(s.TeacherId),
+            TimeZoneInfo.ConvertTime(new DateTimeOffset(Utc(s.StartAt)), zone),
+            TimeZoneInfo.ConvertTime(new DateTimeOffset(Utc(s.EndAt)), zone));
     }
 
     private async Task<SessionOperationResult> ResultAsync(IEnumerable<ClassSession> affected, IReadOnlyList<SessionSkip> skipped, CancellationToken ct)
     {
-        var items = new List<SessionView>();
-        foreach (var s in affected) items.Add(await ViewAsync(s, ct));
+        var sessions = affected.ToList();
+        var names = await NamesAsync(sessions, ct);
+        var items = new List<SessionView>(sessions.Count);
+        foreach (var s in sessions) items.Add(await ViewAsync(s, names, ct));
         return new SessionOperationResult(items, skipped);
     }
 }

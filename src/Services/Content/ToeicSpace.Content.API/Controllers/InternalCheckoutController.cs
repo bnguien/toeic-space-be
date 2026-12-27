@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
@@ -25,6 +26,10 @@ public sealed class InternalCheckoutController(ICourseEnrollmentService enrollme
     [HttpGet("courses/{courseId:guid}")]
     public async Task<IActionResult> Course(Guid courseId, [FromQuery] Guid userId, CancellationToken ct) =>
         Authorized() ? Ok(await enrollments.GetCheckoutAsync(courseId, userId, ct)) : Unauthorized();
+
+    [HttpPost("course-titles")]
+    public async Task<IActionResult> CourseTitles([FromBody, MaxLength(500)] Guid[] courseIds, CancellationToken ct) =>
+        Authorized() ? Ok(await enrollments.TitlesAsync(courseIds, ct)) : Unauthorized();
 
     [HttpPost("reservations")]
     public async Task<IActionResult> Reserve([FromBody] ReserveSlotRequest body, CancellationToken ct) =>
