@@ -15,7 +15,7 @@ public sealed class AnalyticsCatalogTests
     {
         Assert.Equal(
             ["class_count", "active_classes", "class_enrollment", "enrollment_status_mix", "enrolled_learners",
-                "withdraw_rate", "class_size_avg", "teacher_load"],
+                "withdraw_rate", "class_size_avg", "teacher_load", "session_count", "absence_rate"],
             AnalyticsCatalog.Metrics.Select(metric => metric.Name));
     }
 
@@ -44,6 +44,8 @@ public sealed class AnalyticsCatalogTests
     [InlineData("class_count", false)]
     [InlineData("class_enrollment", false)]
     [InlineData("teacher_load", false)]
+    [InlineData("session_count", false)]
+    [InlineData("absence_rate", true)]
     public void LearnerMetrics_AreSuppressed(string name, bool suppressed)
     {
         Assert.Equal(suppressed, AnalyticsCatalog.Find(name)!.Suppressed);

@@ -33,6 +33,12 @@ public sealed class ClassRepository(ClassroomDbContext db) : IClassRepository
         return await PersistenceExceptionTranslator.ExecuteAsync(() => PageAsync(query, search.Page, search.PageSize, ct));
     }
 
+    public async Task<IReadOnlyDictionary<Guid, int>> CountActiveStudentsAsync(IReadOnlyCollection<Guid> classIds, CancellationToken ct) =>
+        await PersistenceExceptionTranslator.ExecuteAsync(() => db.Classes.AsNoTracking()
+            .Where(x => classIds.Contains(x.Id))
+            .Select(x => new { x.Id, Count = x.Enrollments.Count(e => e.Status == EnrollmentStatus.Active) })
+            .ToDictionaryAsync(x => x.Id, x => x.Count, ct));
+
     public Task<PagedResult<Class>> GetDeletedAsync(string? search, int page, int pageSize, CancellationToken ct) =>
         PersistenceExceptionTranslator.ExecuteAsync(() => PageAsync(
             FilterSearch(db.Classes.AsNoTracking().Where(x => x.Status == ClassStatus.Deleted), search), page, pageSize, ct));

@@ -66,7 +66,11 @@ public sealed record SessionView(
     bool ModeOverridden,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    int Version);
+    int Version,
+    string? ClassName,
+    string? TeacherName,
+    DateTimeOffset StartLocal,
+    DateTimeOffset EndLocal);
 
 public sealed record SessionAuditView(
     Guid Id,

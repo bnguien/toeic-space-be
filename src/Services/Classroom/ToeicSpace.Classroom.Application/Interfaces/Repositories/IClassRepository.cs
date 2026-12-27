@@ -13,6 +13,7 @@ public interface IClassRepository
     Task<Class?> GetByIdAsync(Guid id, bool includeDeleted, CancellationToken cancellationToken);
     Task<Class?> GetDetailAsync(Guid id, CancellationToken cancellationToken);
     Task<PagedResult<Class>> SearchAsync(ClassSearchCriteria criteria, CancellationToken cancellationToken);
+    Task<IReadOnlyDictionary<Guid, int>> CountActiveStudentsAsync(IReadOnlyCollection<Guid> classIds, CancellationToken cancellationToken);
     Task<PagedResult<Class>> GetDeletedAsync(string? search, int page, int pageSize, CancellationToken cancellationToken);
     Task<PagedResult<Class>> GetTeacherClassesAsync(Guid teacherId, int page, int pageSize, CancellationToken cancellationToken);
     Task<PagedResult<StudentClassView>> GetStudentClassesAsync(Guid studentId, string? search, ClassStatus? status,

@@ -44,6 +44,26 @@ public sealed class ClassRepositoryTests
     }
 
     [Fact]
+    public async Task Listed_classes_say_how_many_students_are_studying_now()
+    {
+        await using var db = new ClassroomDbContext(new DbContextOptionsBuilder<ClassroomDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        var full = new Class { Code = "A-1", Name = "Full", Status = ClassStatus.Active, MaxStudents = 2, UpdatedAt = DateTime.UtcNow };
+        foreach (var status in new[] { EnrollmentStatus.Active, EnrollmentStatus.Active, EnrollmentStatus.Withdrawn })
+        {
+            full.Enrollments.Add(new ClassEnrollment { StudentId = Guid.NewGuid(), Status = status });
+        }
+
+        db.Classes.AddRange(full, new Class { Code = "A-2", Name = "Empty", Status = ClassStatus.Active });
+        await db.SaveChangesAsync();
+
+        var page = await new GetClassesHandler(new ClassRepository(db)).Handle(new GetClassesQuery(null, null, null, null, null), default);
+
+        Assert.Equal(2, page.Items.Single(x => x.Code == "A-1").ActiveStudents);
+        Assert.Equal(0, page.Items.Single(x => x.Code == "A-2").ActiveStudents);
+    }
+
+    [Fact]
     public async Task Unit_of_work_translates_concurrency_failure_without_exposing_EF_to_API()
     {
         var options = new DbContextOptionsBuilder<ClassroomDbContext>()

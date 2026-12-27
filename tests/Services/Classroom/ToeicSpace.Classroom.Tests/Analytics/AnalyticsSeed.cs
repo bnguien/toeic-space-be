@@ -78,6 +78,29 @@ internal sealed class AnalyticsDatabase : IDisposable
         Context.SaveChanges();
     }
 
+    public Guid AddSession(Guid classId, DateTime startAt, SessionStatus status = SessionStatus.Completed)
+    {
+        var session = new ClassSession { ClassId = classId, StartAt = startAt, EndAt = startAt.AddHours(2), Status = status };
+        Context.ClassSessions.Add(session);
+        Context.SaveChanges();
+        return session.Id;
+    }
+
+    public void MarkAttendance(Guid sessionId, IReadOnlyList<Guid> students, params AttendanceStatus[] statuses)
+    {
+        for (var index = 0; index < students.Count; index++)
+        {
+            Context.Add(new AttendanceRecord
+            {
+                ClassSessionId = sessionId,
+                StudentId = students[index],
+                Status = index < statuses.Length ? statuses[index] : AttendanceStatus.Present
+            });
+        }
+
+        Context.SaveChanges();
+    }
+
     public void Unassign(Guid classId)
     {
         foreach (var instructor in Context.ClassInstructors.Where(instructor => instructor.ClassId == classId))

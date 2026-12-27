@@ -50,6 +50,15 @@ public sealed class ClassManagementTests
     }
 
     [Fact]
+    public void Update_accepts_a_payload_that_only_sets_the_capacity()
+    {
+        var validator = new UpdateClassValidator();
+
+        Assert.True(validator.Validate(new UpdateClassCommand { ClassId = Guid.NewGuid(), MaxStudents = 20 }).IsValid);
+        Assert.False(validator.Validate(new UpdateClassCommand { ClassId = Guid.NewGuid() }).IsValid);
+    }
+
+    [Fact]
     public async Task Patch_updates_only_supplied_metadata_and_allows_explicit_null_to_clear_optional_values()
     {
         using var db = NewDb();
@@ -510,6 +519,10 @@ public sealed class ClassManagementTests
                     x.Enrollments.Any(e => e.StudentId == studentId && e.Status == EnrollmentStatus.Active && e.WithdrawnAt == null), ct);
             return entity is null ? null : new StudentClassView(entity, null);
         }
+        public async Task<IReadOnlyDictionary<Guid, int>> CountActiveStudentsAsync(IReadOnlyCollection<Guid> classIds, CancellationToken ct) =>
+            await Set<Class>().Where(x => classIds.Contains(x.Id))
+                .ToDictionaryAsync(x => x.Id, x => x.Enrollments.Count(e => e.Status == EnrollmentStatus.Active), ct);
+
         public Task<PagedResult<Class>> GetDeletedAsync(string? search, int page, int pageSize, CancellationToken ct)
         {
             var query = Set<Class>().AsNoTracking().Where(x => x.Status == ClassStatus.Deleted).AsQueryable();

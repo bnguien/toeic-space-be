@@ -47,15 +47,26 @@ public sealed class QueryAnalyticsHandler : IRequestHandler<QueryAnalyticsQuery,
             AnalyticsSource.Teachers => ClassMetrics.ComputeTeacherLoadAsync(_reader, request, cancellationToken),
             AnalyticsSource.Enrollments => EnrollmentMetrics.ComputeAsync(_reader, request, cancellationToken),
             AnalyticsSource.ClassCohorts => EnrollmentMetrics.ComputeCohortsAsync(_reader, request, cancellationToken),
+            AnalyticsSource.Sessions => SessionMetrics.ComputeAsync(_reader, request, cancellationToken),
+            AnalyticsSource.Attendance => SessionMetrics.ComputeAbsenceAsync(_reader, request, cancellationToken),
             _ => throw new InvalidOperationException($"Unknown analytics source '{request.Metric.Source}'.")
         };
 
-    /// <summary>Codes of the classes in the rows, so callers can read them without another call. Teachers get none.</summary>
+    /// <summary>
+    /// Codes of the classes and Vietnamese names of the session statuses in the rows, so callers can read them
+    /// without another call. Teachers get none.
+    /// </summary>
     private async Task<IReadOnlyDictionary<string, string>?> LoadLabelsAsync(
         AnalyticsRequest request,
         AnalyticsSelection selection,
         CancellationToken cancellationToken)
     {
+        if (request.Metric.Source == AnalyticsSource.Sessions && request.Has(AnalyticsDimensions.Status)
+            && !request.Has(AnalyticsDimensions.Class))
+        {
+            return SessionMetrics.StatusLabels;
+        }
+
         var classIds = AnalyticsResultBuilder.IdsOf(request, selection, AnalyticsDimensions.Class);
 
         if (classIds.Count == 0)

@@ -36,10 +36,10 @@ public sealed record DecideApprovalRequest(bool Approved);
 public sealed partial class AssistantController : ControllerBase
 {
     /// <summary>
-    /// Blocks the panel may render inside an answer: SeasonedAgents then adds <c>[[chart:{…}]]</c> and
-    /// <c>[[stat:{…}]]</c> lines. Fixed on the server, never taken from the browser.
+    /// Blocks the panel may render inside an answer: SeasonedAgents then adds <c>[[chart:{…}]]</c>,
+    /// <c>[[stat:{…}]]</c> and <c>[[action:{…}]]</c> lines. Fixed on the server, never taken from the browser.
     /// </summary>
-    private static readonly string[] RenderBlocks = ["chart", "stat"];
+    private static readonly string[] RenderBlocks = ["chart", "stat", "action"];
 
     /// <summary>The integration key decides the SeasonedAgents organisation and there is one key, so one roster.</summary>
     private const string RosterCacheKey = "assistant:agents";

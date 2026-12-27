@@ -1,4 +1,5 @@
 using ToeicSpace.BuildingBlocks.Auditing;
+using ToeicSpace.BuildingBlocks.Security.Agents;
 using ToeicSpace.Classroom.API.Hubs;
 using System.Text.Json.Serialization;
 using Hangfire;
@@ -90,6 +91,7 @@ if (app.Environment.IsDevelopment()) { app.UseSwagger(); app.UseSwaggerUI(); }
 app.MapClassroomHub();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseAgentIdempotency();
 app.MapControllers();
 app.MapAdminAudit<ToeicSpace.Classroom.Infrastructure.Persistence.ClassroomDbContext>();
 app.Run();

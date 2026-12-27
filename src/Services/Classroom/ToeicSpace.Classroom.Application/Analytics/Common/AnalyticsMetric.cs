@@ -13,7 +13,13 @@ public enum AnalyticsSource
     ClassCohorts,
 
     /// <summary>Current teacher assignments.</summary>
-    Teachers
+    Teachers,
+
+    /// <summary>Class sessions, by start time in Vietnam.</summary>
+    Sessions,
+
+    /// <summary>Attendance records of the sessions held in the range.</summary>
+    Attendance
 }
 
 public enum AnalyticsSort

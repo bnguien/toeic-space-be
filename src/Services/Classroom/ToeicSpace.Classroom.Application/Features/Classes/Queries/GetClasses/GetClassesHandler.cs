@@ -12,8 +12,10 @@ public sealed class GetClassesHandler(IClassRepository db) : IRequestHandler<Get
         var search = new ClassSearchCriteria(request.Search, request.Status, request.TeacherId, request.StartDateFrom,
             request.StartDateTo, request.Page, request.PageSize);
 
-
         var result = await db.SearchAsync(search, ct);
-        return new PagedResult<ClassDto>(result.Items.Select(x => x.Summary()).ToArray(), result.Page, result.PageSize, result.TotalCount);
+        var students = await db.CountActiveStudentsAsync(result.Items.Select(x => x.Id).ToArray(), ct);
+        return new PagedResult<ClassDto>(
+            result.Items.Select(x => x.Summary() with { ActiveStudents = students.GetValueOrDefault(x.Id) }).ToArray(),
+            result.Page, result.PageSize, result.TotalCount);
     }
 }
