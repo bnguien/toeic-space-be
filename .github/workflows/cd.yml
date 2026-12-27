@@ -1,0 +1,64 @@
+name: TOEICSpace Backend CD
+
+# Merge into main -> CI -> production VPS. The server builds the images, runs the EF migrations, health-checks the
+# gateway and rolls back by itself when the new version is unhealthy. Runbook: deploy/vps/README.md.
+on:
+  push:
+    branches: ["main"]
+    paths-ignore: ["docs/**", "**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to production
+    needs: ci
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: production
+      url: https://toeicspace.dpdns.org
+    # Never interrupt a running migration; a newer push waits for its turn.
+    concurrency:
+      group: production-backend
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.MAIN_VPS_SSH_KEY }}
+          HOST_KEY: ${{ secrets.MAIN_VPS_HOST_KEY }}
+          VPS_HOST: ${{ secrets.MAIN_VPS_HOST }}
+          VPS_USER: ${{ secrets.MAIN_VPS_USER }}
+        run: |
+          for name in SSH_KEY HOST_KEY VPS_HOST VPS_USER; do
+            [[ -n "${!name}" ]] || { echo "::error::Secret MAIN_VPS_${name#VPS_} is not configured"; exit 1; }
+          done
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key)
+          printf '%s\n' "$HOST_KEY" | tr -d '\r' > ~/.ssh/known_hosts
+          printf 'Host production\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  BatchMode yes\n  StrictHostKeyChecking yes\n  ServerAliveInterval 30\n' \
+            "$VPS_HOST" "$VPS_USER" > ~/.ssh/config
+
+      - name: Upload source
+        run: |
+          set -euo pipefail
+          git archive --format=tar.gz "$GITHUB_SHA" \
+            | ssh production "cat > /opt/toeicspace-main/incoming/be-${GITHUB_SHA::7}.tar.gz"
+
+      - name: Build, migrate and restart
+        run: ssh production "/opt/toeicspace-main/deploy.sh $GITHUB_SHA"
+
+      - name: Remove SSH credentials
+        if: always()
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/config
