@@ -68,7 +68,7 @@ public sealed class CreateNotificationTests
         var repository = new RecordingRepository();
         var realtime = new RecordingRealtime(repository, deliveryFails);
         var delivery = new NotificationDelivery(realtime, repository, NullLogger<NotificationDelivery>.Instance);
-        var handler = new CreateNotificationHandler(repository, delivery, TimeProvider.System);
+        var handler = new CreateNotificationHandler(repository, delivery, new RecordingPush(), TimeProvider.System);
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
         var command = new CreateNotificationCommand([first, second, first], "Tiêu đề", "Nội dung",
@@ -83,6 +83,28 @@ public sealed class CreateNotificationTests
         Assert.Equal(4, repository.Rows.Count);
         Assert.Equal(new[] { first, second, first, first }, realtime.Recipients);
         Assert.All(repository.Rows, row => Assert.Null(row.ReadAt));
+    }
+
+    [Fact]
+    public async Task Pushes_each_stored_notification_once_even_when_a_later_recipient_fails()
+    {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var repository = new RecordingRepository { FailsFor = second };
+        var push = new RecordingPush();
+        var handler = new CreateNotificationHandler(repository, new NotificationDelivery(
+            new RecordingRealtime(repository, false), repository, NullLogger<NotificationDelivery>.Instance),
+            push, TimeProvider.System);
+        var command = new CreateNotificationCommand([first, second], "Tiêu đề", "Nội dung",
+            "Created", "Tests", Guid.NewGuid(), null, null);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, default));
+        Assert.Equal([first], push.Recipients);
+
+        repository.FailsFor = null;
+        await handler.Handle(command, default);
+        await handler.Handle(command, default);
+        Assert.Equal([first, second], push.Recipients);
     }
 
     [Theory]
@@ -121,7 +143,7 @@ public sealed class CreateNotificationTests
         var repo = new RecordingRepository();
         var realtime = new RecordingRealtime(repo, true);
         var handler = new CreateNotificationHandler(repo, new NotificationDelivery(realtime, repo,
-            NullLogger<NotificationDelivery>.Instance), TimeProvider.System);
+            NullLogger<NotificationDelivery>.Instance), new RecordingPush(), TimeProvider.System);
         await handler.Handle(command with { RecipientIds = [first] }, default);
         await handler.Handle(command, default);
         await handler.Handle(command, default);
@@ -148,6 +170,16 @@ public sealed class CreateNotificationTests
         Assert.Throws<ArgumentException>(() => LmsActivityConsumer.Map(message with { Post = null }));
     }
 
+    private sealed class RecordingPush : IPushQueue
+    {
+        public List<Guid> Recipients { get; } = [];
+        public Task EnqueueAsync(IReadOnlyDictionary<Guid, NotificationDto> notifications)
+        {
+            Recipients.AddRange(notifications.Keys);
+            return Task.CompletedTask;
+        }
+    }
+
     private sealed class RecordingRealtime(RecordingRepository repository, bool deliveryFails) : INotificationRealtime
     {
         public List<Guid> Recipients { get; } = [];
@@ -166,8 +198,12 @@ public sealed class CreateNotificationTests
     private sealed class RecordingRepository : INotificationRepository
     {
         public List<NotificationEntity> Rows { get; } = [];
+        public Guid? FailsFor { get; set; }
         public Task<bool> TryInsertEventNotificationAsync(NotificationEntity notification, CancellationToken ct)
         {
+            if (notification.RecipientId == FailsFor)
+                throw new InvalidOperationException("Database unavailable.");
+
             if (Rows.Any(x => x.Source == notification.Source && x.SourceEventId == notification.SourceEventId
                 && x.RecipientId == notification.RecipientId && x.Type == notification.Type))
                 return Task.FromResult(false);

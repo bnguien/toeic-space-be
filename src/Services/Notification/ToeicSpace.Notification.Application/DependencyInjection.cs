@@ -12,6 +12,7 @@ public static class DependencyInjection
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<Services.NotificationDelivery>();
+        services.AddScoped<Services.PushNotificationDelivery>();
         return services;
     }
 }

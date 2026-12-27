@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ToeicSpace.Notification.Domain.Entities;
 using NotificationEntity = ToeicSpace.Notification.Domain.Entities.Notification;
 
 namespace ToeicSpace.Notification.Infrastructure.Persistence;
@@ -6,6 +7,7 @@ namespace ToeicSpace.Notification.Infrastructure.Persistence;
 public sealed class NotificationDbContext(DbContextOptions<NotificationDbContext> options) : DbContext(options)
 {
     public DbSet<NotificationEntity> Notifications => Set<NotificationEntity>();
+    public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

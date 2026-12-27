@@ -1,3 +1,4 @@
+using ToeicSpace.Notification.Domain.Entities;
 using NotificationEntity = ToeicSpace.Notification.Domain.Entities.Notification;
 using ToeicSpace.BuildingBlocks.Auditing;
 
@@ -9,5 +10,7 @@ public sealed class NotificationAuditProfile : AdminAuditProfile
     {
         // Mark-read operations use ExecuteUpdate and RecordBulkAsync in NotificationRepository.
         Exclude<NotificationEntity>();
+        // Device tokens are push credentials and must never reach the audit log.
+        Exclude<DeviceToken>();
     }
 }

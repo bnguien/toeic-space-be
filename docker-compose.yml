@@ -594,6 +594,7 @@ services:
         ConnectionStrings__Redis: ${NOTIFICATION_REDIS_CONNECTION:-redis:6379}
         ConnectionStrings__NotificationDatabase: >-
           Server=${NOTIFICATION_DB_HOST:-notification-db};Port=3306;Database=${NOTIFICATION_DB_NAME:-toeic_space_notification};User=${NOTIFICATION_DB_USER:-notification_user};Password=${NOTIFICATION_DB_PASSWORD:-};
+        Firebase__ServiceAccountBase64: ${FIREBASE_SERVICE_ACCOUNT_BASE64:-}
         RabbitMQ__Host: messagebroker
         RabbitMQ__VirtualHost: ${RABBITMQ_VHOST:-/}
         RabbitMQ__Username: ${RABBITMQ_USER}

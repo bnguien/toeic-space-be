@@ -103,6 +103,8 @@ public static class NotificationApi
         builder.Services.AddAdminAudit<ToeicSpace.Notification.Infrastructure.Persistence.NotificationDbContext>(
             builder.Configuration["AdminAudit:IdentityBaseUrl"]);
         var app = builder.Build();
+        // Create the push client now, so that a bad configuration stops the startup.
+        app.Services.GetRequiredService<IPushSender>();
         app.UseForwardedHeaders();
         app.UseSecurityHeaders();
         app.UseExceptionHandler();
