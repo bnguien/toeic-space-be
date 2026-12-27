@@ -37,6 +37,15 @@ public sealed class GetPassagesHandler : IRequestHandler<GetPassagesQuery, Pagin
             query = query.Where(passage => passage.Part == request.Part);
         }
 
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var search = request.Search.Trim();
+            query = query.Where(passage =>
+                (passage.Title != null && passage.Title.Contains(search))
+                || (passage.Content != null && passage.Content.Contains(search))
+                || (passage.Transcript != null && passage.Transcript.Contains(search)));
+        }
+
         var totalCount = await query.CountAsync(cancellationToken);
 
         var items = await query

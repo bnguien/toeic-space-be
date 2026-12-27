@@ -1,3 +1,4 @@
+using ToeicSpace.Classroom.API.Security;
 using ToeicSpace.Classroom.Application.Features.Classes.Queries.GetClasses;
 using ToeicSpace.Classroom.Application.Features.Classes.Queries.GetDeletedClasses;
 using ToeicSpace.Classroom.Application.Features.Classes.Commands.AssignTeacher;
@@ -151,7 +152,7 @@ public sealed class ClassManagementTests
         foreach (var name in new[] { "Create", "List", "Deleted", "Update", "Status", "Archive", "Restore", "Delete", "AdminRestore", "HardDelete", "Assign", "Unassign" })
         {
             var method = Assert.Single(methods, x => x.Name == name);
-            Assert.Contains(method.GetCustomAttributes(typeof(AuthorizeAttribute), false).Cast<AuthorizeAttribute>(), x => x.Policy == "Admin");
+            Assert.Contains(method.GetCustomAttributes(typeof(AuthorizeAttribute), false).Cast<AuthorizeAttribute>(), x => x.Policy == AuthorizationPolicies.ClassAdmin);
         }
         var update = Assert.Single(methods, x => x.Name == "Update");
         Assert.NotNull(update.GetCustomAttributes(typeof(HttpPatchAttribute), false).Cast<HttpPatchAttribute>().SingleOrDefault());
@@ -391,7 +392,7 @@ public sealed class ClassManagementTests
         {
             request.ClassId = id;
             request.AdminId = adminId;
-            return new UpdateClassHandler(db, db, TimeProvider.System, NullLogger<UpdateClassHandler>.Instance).Handle(request, ct);
+            return new UpdateClassHandler(db, db, db, TimeProvider.System, NullLogger<UpdateClassHandler>.Instance).Handle(request, ct);
         }
 
         public Task<ClassDetailDto> ChangeStatusAsync(Guid id, ClassStatus status, Guid adminId, CancellationToken ct) =>
@@ -546,7 +547,7 @@ public sealed class ClassManagementTests
             return new PagedResult<EnrollmentWithStudent>(items.Select(x => new EnrollmentWithStudent(x, null, null)).ToArray(),
                 page, pageSize, count);
         }
-        public void Add(ClassEnrollment enrollment) => Set<ClassEnrollment>().Add(enrollment);
+        public void Add(ClassEnrollment enrollment, Guid? notifyTeacher, string className) => Set<ClassEnrollment>().Add(enrollment);
         public void Add(Class entity) => Set<Class>().Add(entity);
         public void Add(ClassInstructor entity) => Set<ClassInstructor>().Add(entity);
         public void Remove(Class entity) => Set<Class>().Remove(entity);

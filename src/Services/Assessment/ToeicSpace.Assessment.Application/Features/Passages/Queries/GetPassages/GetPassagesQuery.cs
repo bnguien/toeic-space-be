@@ -9,4 +9,5 @@ public sealed record GetPassagesQuery(
     int PageSize = 20,
     Guid? TestId = null,
     bool? BankOnly = null,
-    ToeicPart? Part = null) : IRequest<PaginatedResult<PassageDto>>;
+    ToeicPart? Part = null,
+    string? Search = null) : IRequest<PaginatedResult<PassageDto>>;

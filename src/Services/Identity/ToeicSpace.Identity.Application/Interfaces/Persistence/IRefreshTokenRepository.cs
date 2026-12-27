@@ -27,7 +27,8 @@ public interface IRefreshTokenRepository
 
     Task RevokeAllForUserAsync(
         Guid userId,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Guid? adminActorId = null);
 
     /// <summary>
     /// Refresh tokens that can still start a new access token: unused, unrevoked and unexpired.

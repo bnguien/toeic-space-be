@@ -29,8 +29,8 @@ public class AssessmentDbContext : DbContext, IAssessmentDbContext
     public DbSet<ToeicAttemptQuestion> ToeicAttemptQuestions => Set<ToeicAttemptQuestion>();
     public DbSet<PracticeAttemptState> PracticeAttemptStates => Set<PracticeAttemptState>();
 
-    // All lifecycle mutations (including autosave) lock the same per-user/source fence first.
-    // The fence key is the attempt's source: a practice set ID or a test ID (the column keeps its original name).
+    // All lifecycle mutations (including autosave) lock the same per-user attempt fence first.
+    // The fence key is the assignment ID for assigned work and the source ID for independent practice.
     // Content writers do not acquire this fence: their existing Set -> Questions -> Passages order is preserved.
     public Task<T> ExecuteAttemptUpdateAsync<T>(Guid userId, Guid setId, Func<Task<T>> update, CancellationToken ct)
         => ExecuteContentUpdateAsync(async () =>
@@ -162,7 +162,7 @@ public class AssessmentDbContext : DbContext, IAssessmentDbContext
             // Abort rather than locking more questions after passages (which reverses lock order).
             if (await ToeicQuestions.AnyAsync(q => q.TestId == testId && !questionIds.Contains(q.Id), cancellationToken)
                 || await ToeicPassages.AnyAsync(p => p.TestId == testId && !passageIds.Contains(p.Id), cancellationToken))
-                throw AppException.Conflict("Test content changed during deletion. Reload and try again.", ErrorCodes.ConcurrencyConflict);
+                throw AppException.Conflict("Test content changed during the operation. Reload and try again.", ErrorCodes.ConcurrencyConflict);
         }, async () =>
         {
             if (!Database.IsRelational())
@@ -215,6 +215,7 @@ public class AssessmentDbContext : DbContext, IAssessmentDbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        ToeicSpace.BuildingBlocks.Auditing.AdminAuditEntry.Configure(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AssessmentDbContext).Assembly);
         base.OnModelCreating(modelBuilder);
     }

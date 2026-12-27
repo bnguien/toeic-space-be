@@ -1,3 +1,5 @@
+using ToeicSpace.Classroom.API.Contracts.Rooms;
+using ToeicSpace.Classroom.API.Security;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,7 +16,7 @@ namespace ToeicSpace.Classroom.API.Controllers;
 
 [ApiController]
 [Route("api/v1/rooms")]
-[Authorize(Policy = "Admin")]
+[Authorize(Policy = AuthorizationPolicies.FacilitiesManage)]
 public sealed class RoomsController(ISender sender) : ControllerBase
 {
     [HttpPost]
@@ -45,5 +47,4 @@ public sealed class RoomsController(ISender sender) : ControllerBase
     public Task<RoomDto> Deactivate(Guid id, CancellationToken ct) =>
         sender.Send(new SetRoomStatusCommand(id, FacilityStatus.Inactive), ct);
 
-    public sealed record UpdateRoomRequest(Guid CenterId, string Name, int Capacity);
 }

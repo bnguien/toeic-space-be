@@ -4,11 +4,13 @@ using Microsoft.AspNetCore.Mvc;
 using ToeicSpace.Content.Application.DTOs.Grammar;
 using ToeicSpace.Content.Application.Features.GrammarImport.Commands.ImportGrammarContent;
 using ToeicSpace.Content.Domain.Exceptions;
+using ToeicSpace.Content.Infrastructure.Persistence.Interceptors;
 
 namespace ToeicSpace.Content.API.Controllers;
 
 /// <summary>Admin import of the grammar bundle built by scripts/grammar_data_pipeline.py (data/grammar).</summary>
 [ApiController]
+[AuditImport("Grammar")]
 [Route("api/v1/grammar/admin")]
 [Authorize(Policy = "Admin")]
 public sealed class AdminGrammarController(ISender sender) : ControllerBase

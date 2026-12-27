@@ -16,6 +16,8 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
     }
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<TeacherApplication> TeacherApplications => Set<TeacherApplication>();
+    public DbSet<SystemSettings> SystemSettings => Set<SystemSettings>();
 
     public DbSet<UserToken> UserTokens => Set<UserToken>();
 
@@ -39,6 +41,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        ToeicSpace.BuildingBlocks.Auditing.AdminAuditEntry.Configure(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(IdentityDbContext).Assembly);
         base.OnModelCreating(modelBuilder);
     }
@@ -60,6 +63,14 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
             user.Version = entry.State == EntityState.Added
                 ? Math.Max(1, user.Version)
                 : entry.Property(x => x.Version).OriginalValue + 1;
+
+            // Active accounts can sign in and view their notification. Synchronization snapshots
+            // do not emit this event. Keep the event in the same transaction as the new account.
+            if (entry.State == EntityState.Added && user.Status == UserStatus.Active &&
+                user.DeletedAt is null && OutboxMessages.Local.All(message => message.Id != user.Id))
+            {
+                EnqueueIntegrationEvent(new ActiveAccountCreatedIntegrationEvent(user.Id, user.CreatedAt));
+            }
 
             var deleted = entry.State == EntityState.Deleted || user.DeletedAt is not null;
             EnqueueIntegrationEvent(new TeacherChangedIntegrationEvent(

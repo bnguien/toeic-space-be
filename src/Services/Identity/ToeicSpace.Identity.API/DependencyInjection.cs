@@ -1,13 +1,18 @@
+using System.Data.Common;
 using System.Threading.RateLimiting;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi;
+using ToeicSpace.BuildingBlocks.Auditing;
 using ToeicSpace.BuildingBlocks.Security.Extensions;
 using ToeicSpace.BuildingBlocks.Security.Jwt;
 using ToeicSpace.Identity.API.Assistant;
 using ToeicSpace.Identity.API.Middlewares;
 using ToeicSpace.Identity.API.Security;
 using ToeicSpace.Identity.API.Services;
+using ToeicSpace.Identity.Application.Features.Users.Queries.GetAuditActors;
 using ToeicSpace.Identity.Application.Interfaces.Security;
+using ToeicSpace.Identity.Infrastructure.Persistence;
 
 namespace ToeicSpace.Identity.API;
 
@@ -38,6 +43,7 @@ public static class DependencyInjection
         AddAuthentication(services, configuration);
         AddCors(services, configuration);
         AddRateLimiting(services);
+        AddAuditing(services);
 
         return services;
     }
@@ -79,6 +85,46 @@ public static class DependencyInjection
             .AddPolicy(AuthorizationPolicies.AnalyticsReader, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireRole(AuthorizationPolicies.AnalyticsReaderRoles));
+    }
+
+    private static void AddAuditing(IServiceCollection services)
+    {
+        services.AddAdminAudit<IdentityDbContext>();
+        services.AddScoped<AdminAuditNames>(provider =>
+        {
+            var sender = provider.GetRequiredService<ISender>();
+            var logger = provider.GetRequiredService<ILogger<Program>>();
+            return (ids, ct) => ResolveAuditNamesAsync(sender, logger, ids, ct);
+        });
+    }
+
+    private static async Task<IReadOnlyDictionary<Guid, string>?> ResolveAuditNamesAsync(
+        ISender sender,
+        ILogger logger,
+        Guid[] ids,
+        CancellationToken cancellationToken)
+    {
+        var names = new Dictionary<Guid, string>();
+        // One query for a standard page. Keep the actor query's 100-ID limit on larger pages.
+        try
+        {
+            foreach (var batch in ids.Chunk(100))
+            {
+                var users = await sender.Send(new GetAuditActorsQuery(batch), cancellationToken);
+                foreach (var user in users)
+                {
+                    names[user.Id] = user.FullName;
+                }
+            }
+
+            return names;
+        }
+        catch (DbException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Keep the journal readable. The client can retry via the separate actors endpoint.
+            logger.LogWarning("Audit account names unavailable.");
+            return null;
+        }
     }
 
     private static void AddSwagger(IServiceCollection services)

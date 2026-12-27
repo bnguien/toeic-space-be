@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using ToeicSpace.Assessment.Application.Common.Caching;
 using ToeicSpace.Assessment.Application.Services;
@@ -12,11 +13,12 @@ namespace ToeicSpace.Assessment.Application.UnitTests.Support;
 /// </summary>
 public sealed class TestDatabase : IDisposable
 {
-    public TestDatabase()
+    public TestDatabase(params IInterceptor[] interceptors)
     {
         var options = new DbContextOptionsBuilder<AssessmentDbContext>()
             .UseInMemoryDatabase($"assessment-{Guid.NewGuid():N}")
             .AddInterceptors(new AuditableEntityInterceptor(Time))
+            .AddInterceptors(interceptors)
             .Options;
 
         Context = new AssessmentDbContext(options);

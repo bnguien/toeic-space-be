@@ -30,6 +30,19 @@ public sealed class UserLifecycleHandlerTests
     }
 
     [Fact]
+    public async Task Stale_expected_role_cannot_overwrite_a_new_role()
+    {
+        await using var context = await UserManagementTestContext.CreateAsync();
+        var admin = await context.AddUserAsync("admin@example.test", UserRole.Admin);
+        var teacher = await context.AddUserAsync("teacher@example.test", UserRole.Teacher);
+
+        await AssertFailsAsync(
+            () => context.RoleHandler().Handle(new ChangeUserRoleCommand(admin.Id, teacher.Id, "Admin", "User"), None),
+            ErrorType.Conflict, ErrorCodes.ConcurrentUserUpdate);
+        (await context.ReloadAsync(teacher.Id)).Role.Should().Be(UserRole.Teacher);
+    }
+
+    [Fact]
     public async Task The_last_active_administrator_cannot_be_demoted_suspended_or_deleted()
     {
         await using var context = await UserManagementTestContext.CreateAsync();

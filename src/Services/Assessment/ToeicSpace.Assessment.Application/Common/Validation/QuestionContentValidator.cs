@@ -1,4 +1,4 @@
-using ToeicSpace.Assessment.Application.Common.Validation;
+using ToeicSpace.Assessment.Application.Common.Content;
 using ToeicSpace.Assessment.Domain.Rules;
 
 namespace ToeicSpace.Assessment.Application.Common.Validation;
@@ -96,5 +96,10 @@ public sealed class QuestionContentValidator : AbstractValidator<IQuestionConten
         RuleFor(question => question.OptionD).MustBeSafeRichText();
         RuleFor(question => question.Explanation).MustBeSafeRichText();
         RuleFor(question => question.Transcript).MustBeSafeRichText();
+        RuleFor(question => question.TranscriptTranslation).MustBeSafeRichText();
+        RuleFor(question => question.Transcript)
+            .Must(value => !TranslatedText.HasTranscriptSeparator(value))
+            .When(question => !string.IsNullOrWhiteSpace(question.TranscriptTranslation))
+            .WithMessage("Provide the transcript translation only once.");
     }
 }

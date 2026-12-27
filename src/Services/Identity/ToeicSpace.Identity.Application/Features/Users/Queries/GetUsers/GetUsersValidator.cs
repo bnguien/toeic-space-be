@@ -30,6 +30,9 @@ public sealed class GetUsersValidator : AbstractValidator<GetUsersQuery>
         RuleFor(query => query.Page)
             .GreaterThanOrEqualTo(1);
 
+        RuleFor(query => query).Must(x => x.PageSize <= 0 || x.Page <= int.MaxValue / x.PageSize)
+            .WithMessage("Page and pageSize exceed the supported range.");
+
         RuleFor(query => query.PageSize)
             .InclusiveBetween(1, 100);
     }

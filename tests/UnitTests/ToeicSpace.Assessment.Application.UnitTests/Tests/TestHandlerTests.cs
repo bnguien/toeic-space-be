@@ -111,6 +111,7 @@ public class TestHandlerTests
         var test = database.AddTest();
         var passage = database.AddPassage(test.Id, ToeicPart.Part3);
         var reused = database.AddQuestion(test.Id, ToeicPart.Part3, 32, passage.Id);
+        var originalVersion = reused.Version;
         var notReused = database.AddQuestion(test.Id, ToeicPart.Part5, 101);
         var practiceSet = new ToeicPracticeSet { Id = Guid.NewGuid(), Code = "p3-lv1", Title = "Part 3", Kind = PracticeSetKind.Level, Part = ToeicPart.Part3, Level = 1 };
         practiceSet.Items.Add(new ToeicPracticeSetItem { QuestionId = reused.Id, OrderIndex = 0 });
@@ -121,6 +122,7 @@ public class TestHandlerTests
         await handler.Handle(new DeleteTestCommand(test.Id), CancellationToken.None);
 
         var questions = await database.Context.ToeicQuestions.IgnoreQueryFilters().ToListAsync();
+        questions.Single(question => question.Id == reused.Id).Version.Should().Be(originalVersion + 1);
         questions.Single(question => question.Id == reused.Id).Should().Match<ToeicQuestion>(question =>
             question.TestId == null && question.QuestionNumber == null && question.DeletedAt == null);
         questions.Single(question => question.Id == notReused.Id).DeletedAt.Should().NotBeNull();

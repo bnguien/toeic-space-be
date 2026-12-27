@@ -110,6 +110,8 @@ public sealed class EnrollmentMySqlTests
         var first = await Service(db).FreeEnrollAsync(free.Id, user, default);
         var second = await Service(db).FreeEnrollAsync(free.Id, user, default);
         Assert.Equal(first.Id, second.Id);
+        Assert.Single(await db.Database.SqlQuery<string>(
+            $"SELECT Payload AS Value FROM NotificationOutbox WHERE Id = {first.Id}").ToListAsync());
         Assert.Equal("free_enrollment_unavailable", (await Assert.ThrowsAsync<ContentRuleException>(() =>
             Service(db).FreeEnrollAsync(paid.Id, user, default))).Code);
         Assert.Equal("course_full", (await Assert.ThrowsAsync<ContentRuleException>(() =>

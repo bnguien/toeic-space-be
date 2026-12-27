@@ -7,6 +7,24 @@ namespace ToeicSpace.Assessment.Application.UnitTests.Passages;
 public class PassageHandlerTests
 {
     [Fact]
+    public async Task Update_SeparateTranslation_ShouldPreservePublishedSourceAndLockTranslationChanges()
+    {
+        using var database = new TestDatabase();
+        var test = database.AddTest(ContentStatus.Active);
+        const string stored = "Hello<translation_split/><br>Xin chào";
+        var passage = database.AddPassage(test.Id, ToeicPart.Part7, stored);
+        var command = UpdateFrom(passage) with { Content = "Hello", ContentTranslation = "Xin chào" };
+        var handler = UpdateHandler(database);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+        result.ContentTranslation.Should().Be("Xin chào");
+        database.Context.ToeicPassages.Single().Content.Should().Be(stored);
+
+        var act = () => handler.Handle(command with { ContentTranslation = "Đã sửa" }, CancellationToken.None);
+        (await act.Should().ThrowAsync<AppException>()).Which.Code.Should().Be(ErrorCodes.QuestionLocked);
+    }
+
+    [Fact]
     public async Task Update_ContentOfPublishedTest_ShouldBeLocked()
     {
         using var database = new TestDatabase();

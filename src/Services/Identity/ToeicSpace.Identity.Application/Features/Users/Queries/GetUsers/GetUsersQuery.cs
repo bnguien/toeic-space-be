@@ -13,4 +13,5 @@ public sealed record GetUsersQuery(
     bool Deleted,
     string? Sort,
     int Page = 1,
-    int PageSize = 20) : IRequest<PaginatedResult<ManagedUserResult>>;
+    int PageSize = 20,
+    bool Compact = false) : IRequest<PaginatedResult<ManagedUserResult>>;

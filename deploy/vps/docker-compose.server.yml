@@ -1,0 +1,195 @@
+# TOEIC Space (main product): VPS overrides, applied after the repository docker-compose.yml.
+#
+#   docker compose -p toeicspace-main --project-directory /opt/toeicspace-main/app \
+#     --env-file /opt/toeicspace-main/.env \
+#     -f /opt/toeicspace-main/app/docker-compose.yml -f /opt/toeicspace-main/docker-compose.server.yml ...
+#
+# This host also runs the separate "toeicspace-lms" and "drivebackup-server" projects. Isolation rules:
+#   - Own compose project name, so networks, volumes and containers never overlap with the LMS.
+#   - One MySQL 8.4 instance holds the six service databases (the VPS has 5.8 GB shared by three stacks).
+#     It answers to the per-service host names of the base file through network aliases, so the base
+#     connection strings stay untouched. The base *-db services are never started.
+#   - Nothing is published on a public interface: only the gateway, on 127.0.0.1:15060, for host nginx.
+#   - Start services BY NAME (deploy.sh does). `--profile full` would also start the six unused *-db services.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-infra: &infra
+  mysql: { condition: service_healthy }
+  redis: { condition: service_healthy }
+  messagebroker: { condition: service_healthy }
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    logging: *logging
+    command: ["mysqld", "--innodb-buffer-pool-size=256M"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      IDENTITY_DB_NAME: ${IDENTITY_DB_NAME}
+      IDENTITY_DB_USER: ${IDENTITY_DB_USER}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD}
+      ASSESSMENT_DB_NAME: ${ASSESSMENT_DB_NAME}
+      ASSESSMENT_DB_USER: ${ASSESSMENT_DB_USER}
+      ASSESSMENT_DB_PASSWORD: ${ASSESSMENT_DB_PASSWORD}
+      CLASSROOM_DB_NAME: ${CLASSROOM_DB_NAME}
+      CLASSROOM_DB_USER: ${CLASSROOM_DB_USER}
+      CLASSROOM_DB_PASSWORD: ${CLASSROOM_DB_PASSWORD}
+      CONTENT_DB_NAME: ${CONTENT_DB_NAME}
+      CONTENT_DB_USER: ${CONTENT_DB_USER}
+      CONTENT_DB_PASSWORD: ${CONTENT_DB_PASSWORD}
+      PAYMENT_DB_NAME: ${PAYMENT_DB_NAME}
+      PAYMENT_DB_USER: ${PAYMENT_DB_USER}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD}
+      NOTIFICATION_DB_NAME: ${NOTIFICATION_DB_NAME}
+      NOTIFICATION_DB_USER: ${NOTIFICATION_DB_USER}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - /opt/toeicspace-main/mysql/main.cnf:/etc/mysql/conf.d/zz-main.cnf:ro
+      - /opt/toeicspace-main/mysql/init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
+    healthcheck:
+      # TCP only: the temporary init server listens on the socket alone, so this turns healthy after init.
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysqladmin ping --protocol=TCP -h 127.0.0.1 -uroot --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    deploy:
+      resources:
+        limits: { cpus: "1.5", memory: 896M }
+        reservations: { memory: 256M }
+    networks:
+      backend-network:
+        aliases: [identity-db, assessment-db, classroom-db, content-db, payment-db, notification-db]
+
+  messagebroker:
+    restart: unless-stopped
+    logging: *logging
+    ports: !reset []
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 320M }
+        reservations: { memory: 128M }
+
+  redis:
+    restart: unless-stopped
+    logging: *logging
+    ports: !reset []
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "96mb", "--maxmemory-policy", "noeviction"]
+    deploy:
+      resources:
+        limits: { cpus: "0.3", memory: 128M }
+        reservations: { memory: 32M }
+
+  identity-api:
+    image: toeicspace-main/identity-api:${MAIN_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *logging
+    ports: !reset []
+    depends_on: !override
+      <<: *infra
+    deploy:
+      resources:
+        limits: { cpus: "0.75", memory: 320M }
+        reservations: { memory: 128M }
+
+  assessment-api:
+    image: toeicspace-main/assessment-api:${MAIN_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *logging
+    ports: !reset []
+    depends_on: !override
+      <<: *infra
+    deploy:
+      resources:
+        limits: { cpus: "0.75", memory: 384M }
+        reservations: { memory: 128M }
+
+  content-api:
+    image: toeicspace-main/content-api:${MAIN_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *logging
+    ports: !reset []
+    environment:
+      DOTNET_gcServer: "0"
+    depends_on: !override
+      <<: *infra
+    deploy:
+      resources:
+        limits: { cpus: "0.75", memory: 384M }
+        reservations: { memory: 128M }
+
+  payment-api:
+    image: toeicspace-main/payment-api:${MAIN_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *logging
+    ports: !reset []
+    environment:
+      DOTNET_gcServer: "0"
+    depends_on: !override
+      <<: *infra
+      content-api: { condition: service_started }
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+        reservations: { memory: 96M }
+
+  classroom-api:
+    image: toeicspace-main/classroom-api:${MAIN_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *logging
+    ports: !reset []
+    environment:
+      DOTNET_gcServer: "0"
+      ForwardedHeaders__KnownNetworks__0: ${TRUSTED_PROXY_NETWORK}
+    depends_on: !override
+      <<: *infra
+      identity-api: { condition: service_started }
+    deploy:
+      resources:
+        limits: { cpus: "0.75", memory: 512M }
+        reservations: { memory: 160M }
+
+  notification-api:
+    image: toeicspace-main/notification-api:${MAIN_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *logging
+    ports: !reset []
+    environment:
+      DOTNET_gcServer: "0"
+      ForwardedHeaders__KnownNetworks__0: ${TRUSTED_PROXY_NETWORK}
+    depends_on: !override
+      <<: *infra
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 320M }
+        reservations: { memory: 128M }
+
+  api-gateway:
+    image: toeicspace-main/api-gateway:${MAIN_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      Logging__LogLevel__Yarp.ReverseProxy: Warning
+    # Host nginx proxies to this; never publish it on 0.0.0.0 (docker-published ports bypass UFW).
+    ports: !override
+      - "127.0.0.1:${API_GATEWAY_PORT:-15060}:8080"
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 192M }
+        reservations: { memory: 64M }
+
+  migrations:
+    logging: *logging
+    deploy:
+      resources:
+        limits: { memory: 1536M }
+
+volumes:
+  mysql_data:

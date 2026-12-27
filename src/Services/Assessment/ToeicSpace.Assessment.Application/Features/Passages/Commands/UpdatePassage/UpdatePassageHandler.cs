@@ -1,4 +1,5 @@
 using ToeicSpace.Assessment.Application.Common.Caching;
+using ToeicSpace.Assessment.Application.Common.Content;
 using ToeicSpace.Assessment.Application.Common.Validation;
 using ToeicSpace.Assessment.Application.DTOs.Passages;
 using ToeicSpace.Assessment.Application.Interfaces.Persistence;
@@ -87,7 +88,8 @@ public sealed class UpdatePassageHandler : IRequestHandler<UpdatePassageCommand,
             || passage.OrderIndex != content.OrderIndex
             || !Same(passage.PassageType, content.PassageType)
             || !Same(passage.Title, content.Title)
-            || !Same(passage.Content, content.Content)
+            || !Same(passage.Content, TranslatedText.CombinePassage(
+                content.Content, content.ContentTranslation, passage.Content))
             || !Same(passage.AudioUrl, content.AudioUrl)
             || !Same(passage.ImageUrl, content.ImageUrl)
             || !Same(passage.Transcript, content.Transcript);

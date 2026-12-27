@@ -1,6 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="../../../BuildingBlocks/ToeicSpace.BuildingBlocks.Messaging/ToeicSpace.BuildingBlocks.Messaging.csproj" />
+    <Compile Include="../../../BuildingBlocks/SharedOutbox/LmsOutbox.cs" Link="Messaging/LmsOutbox.cs" />
+    <Compile Include="../../../BuildingBlocks/NotificationOutbox/NotificationOutbox.cs" Link="Messaging/NotificationOutbox.cs" />
     <ProjectReference Include="..\ToeicSpace.Content.Application\ToeicSpace.Content.Application.csproj" />
     <ProjectReference Include="..\ToeicSpace.Content.Domain\ToeicSpace.Content.Domain.csproj" />
   </ItemGroup>
@@ -38,4 +41,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../../../BuildingBlocks/ToeicSpace.BuildingBlocks.Auditing/ToeicSpace.BuildingBlocks.Auditing.csproj" />
+  </ItemGroup>
 </Project>

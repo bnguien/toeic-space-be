@@ -72,6 +72,30 @@ public sealed class RegisterHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_WhenEmailRegistrationIsClosed_CreatesNothing()
+    {
+        var repository = new FakeUserRepository { EmailRegistrationOpen = false };
+        var challengeStore = new FakeOtpChallengeStore();
+        var eventPublisher = new FakeIntegrationEventPublisher();
+        var handler = CreateHandler(repository, challengeStore, eventPublisher);
+
+        var exception = await Assert.ThrowsAsync<AppException>(() => handler.Handle(
+            new RegisterCommand(
+                "Ada Lovelace",
+                "ada@example.com",
+                null,
+                "correct-horse",
+                "correct-horse"),
+            CancellationToken.None));
+
+        Assert.Equal(ErrorType.Forbidden, exception.Type);
+        Assert.Equal("registration_closed", exception.Code);
+        Assert.Empty(repository.Users);
+        Assert.Empty(challengeStore.Challenges);
+        Assert.Null(eventPublisher.LastEvent);
+    }
+
+    [Fact]
     public async Task HandleAsync_WithVietnameseLocalPhone_KeepsLocalFormat()
     {
         var repository = new FakeUserRepository();

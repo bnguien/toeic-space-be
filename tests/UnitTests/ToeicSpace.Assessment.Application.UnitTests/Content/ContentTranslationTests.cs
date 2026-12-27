@@ -44,6 +44,18 @@ public class ContentTranslationTests
     }
 
     [Fact]
+    public void SeparateTranscriptTranslation_RejectsDuplicateMarkers()
+    {
+        var result = new CreateQuestionValidator().Validate(Part5Question() with
+        {
+            Transcript = "Hello<hr/>",
+            TranscriptTranslation = "Xin chào"
+        });
+
+        result.Errors.Should().Contain(error => error.PropertyName == "Transcript");
+    }
+
+    [Fact]
     public void ContentWithoutMarker_IsReturnedWhole()
     {
         TranslatedText.PassageText("  M: Hello.\nW: Hi.  ").Should().Be("M: Hello.\nW: Hi.");
@@ -117,6 +129,8 @@ public class ContentTranslationTests
         var result = new CreateQuestionValidator().Validate(Part5Question() with { Explanation = markup });
 
         result.Errors.Should().Contain(error => error.PropertyName == "Explanation");
+        var translated = new CreateQuestionValidator().Validate(Part5Question() with { TranscriptTranslation = markup });
+        translated.Errors.Should().Contain(error => error.PropertyName == "TranscriptTranslation");
     }
 
     [Theory]

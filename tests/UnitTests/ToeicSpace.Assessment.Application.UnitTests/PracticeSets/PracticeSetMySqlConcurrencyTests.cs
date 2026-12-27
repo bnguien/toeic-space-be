@@ -1,3 +1,7 @@
+using ToeicSpace.Assessment.Application.Features.Attempts.Commands.StartPracticeSetAttempt;
+using ToeicSpace.Assessment.Application.Models.Attempts;
+using ToeicSpace.Assessment.Application.Services.Attempts;
+using ToeicSpace.Assessment.Application.UnitTests.Attempts;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MySqlConnector;
 using ToeicSpace.Assessment.Application.Common.Caching;
@@ -17,6 +21,7 @@ using ToeicSpace.Assessment.Infrastructure.Persistence.Interceptors;
 using ToeicSpace.Assessment.Infrastructure.Persistence;
 using ToeicSpace.Assessment.Infrastructure.Messaging.Outbox;
 using ToeicSpace.Assessment.Application.Features.Tests.Commands.DeleteTest;
+using ToeicSpace.BuildingBlocks.Auditing;
 
 namespace ToeicSpace.Assessment.Application.UnitTests.PracticeSets;
 
@@ -26,6 +31,40 @@ public sealed class PracticeSetMySqlConcurrencyTests
 {
     private readonly Xunit.Abstractions.ITestOutputHelper _output;
     public PracticeSetMySqlConcurrencyTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;
+    [MySqlFact]
+    public async Task Concurrent_assignment_starts_with_one_slot_create_one_attempt()
+    {
+        await using var database = await MySqlDatabase.CreateAsync(active: true);
+        var user = FakeCurrentUser.Learner();
+        var assignment = new AssignmentAttemptContext(Guid.NewGuid(), user.UserId!.Value, 1);
+        var pause = new PauseBeforeSave();
+        await using var left = database.Context(pause);
+        await using var right = database.Context();
+
+        Task<ToeicSpace.Assessment.Application.DTOs.Attempts.AttemptDto> Start(AssessmentDbContext context)
+        {
+            var access = new AttemptAccess(context, user, TimeProvider.System, new MutableAssignmentPolicy());
+            var history = new AnswerHistoryReader(context);
+            var documents = new AttemptDocumentReader(new AttemptContentReader(context), history, access);
+            return new StartPracticeSetAttemptHandler(context, access, new AttemptSourceReader(context),
+                documents, history, new FakeAttemptMediaStore(), TestDatabase.Logger<StartPracticeSetAttemptHandler>())
+                .Handle(new StartPracticeSetAttemptCommand(database.SetId, 0) { Assignment = assignment }, default);
+        }
+
+        var first = Start(left);
+        try
+        {
+            await pause.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            var second = Start(right);
+            pause.Release.TrySetResult();
+            var attempts = await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(25));
+            attempts[0].Id.Should().Be(attempts[1].Id);
+            await using var check = database.Context();
+            (await check.ToeicAttempts.CountAsync(a => a.AssignmentId == assignment.AssignmentId)).Should().Be(1);
+        }
+        finally { pause.Release.TrySetResult(); }
+    }
+
     [MySqlTheory]
     [InlineData("publish", "delete-test")]
     [InlineData("delete-test", "publish")]
@@ -172,11 +211,14 @@ public sealed class PracticeSetMySqlConcurrencyTests
     public async Task InvalidBankEdits_RollBackContentAndVersion_WhileValidEditsRemainAllowed()
     {
         await using var database = await MySqlDatabase.CreateAsync(withPassage: true, active: true);
-        await using var context = database.Context();
+        var request = new AdminAuditRequest();
+        request.Begin("Passages", "PUT");
+        await using var context = database.Context(request.Interceptor);
         var error = await Capture(() => Operate(context, database, "passage"));
         error.Should().BeOfType<AppException>();
         context.ChangeTracker.Clear();
         (await context.ToeicPassages.SingleAsync()).AudioUrl.Should().NotBeNull();
+        request.Begin("Questions", "PUT");
         error = await Capture(() => Operate(context, database, "question"));
         error.Should().BeOfType<AppException>();
         context.ChangeTracker.Clear();
@@ -184,9 +226,12 @@ public sealed class PracticeSetMySqlConcurrencyTests
         question.QuestionText.Should().Be("Choose the answer.");
         question.Version.Should().Be(1);
         (await context.OutboxMessages.CountAsync()).Should().Be(0, "failed validation must roll back its outbox event too");
+        (await context.Set<AdminAuditEntry>().CountAsync()).Should().Be(0);
+        request.Begin("Passages", "PUT");
         await new UpdatePassageHandler(context, Cache(context)).Handle(new(
             database.PassageId, null, ToeicPart.Part3, null, null, "Valid updated script",
             "https://example.com/audio.mp3", null, null), default);
+        (await context.Set<AdminAuditEntry>().SingleAsync()).EntityId.Should().Be(database.PassageId.ToString());
         await AssertValid(database);
     }
 

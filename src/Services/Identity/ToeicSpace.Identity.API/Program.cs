@@ -1,6 +1,10 @@
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
+using ToeicSpace.BuildingBlocks.Auditing;
 using ToeicSpace.BuildingBlocks.Storage.Extensions;
-
 using ToeicSpace.Identity.API;
+using ToeicSpace.Identity.Application.Features.Users.Queries.GetAuditActors;
+using ToeicSpace.Identity.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,5 +26,8 @@ app.UseApiServices();
 app.UseRateLimiter();
 
 app.MapControllers();
+app.MapAdminAudit<IdentityDbContext>().MapGet("/actors",
+    ([FromQuery] Guid[] ids, ISender sender, CancellationToken ct) =>
+        sender.Send(new GetAuditActorsQuery(ids), ct));
 
 app.Run();

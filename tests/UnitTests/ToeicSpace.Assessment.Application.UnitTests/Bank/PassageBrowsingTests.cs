@@ -27,6 +27,24 @@ public class PassageBrowsingTests
     }
 
     [Fact]
+    public async Task Search_FiltersBeforePagingAndHonoursPartAndOwnership()
+    {
+        using var database = new TestDatabase();
+        var test = database.AddTest();
+        database.AddPassage(test.Id, ToeicPart.Part7, "Receipt");
+        database.AddPassage(null, ToeicPart.Part6, "Receipt");
+        database.AddPassage(null, ToeicPart.Part7, "Invoice");
+        var match = database.AddPassage(null, ToeicPart.Part7, "Your Receipt");
+
+        var result = await new GetPassagesHandler(database.Context).Handle(
+            new GetPassagesQuery(PageSize: 1, BankOnly: true, Part: ToeicPart.Part7, Search: " Receipt "),
+            CancellationToken.None);
+
+        result.TotalCount.Should().Be(1);
+        result.Items.Should().ContainSingle().Which.Id.Should().Be(match.Id);
+    }
+
+    [Fact]
     public async Task PassageDetail_ListsItsQuestionsInOrder()
     {
         using var database = new TestDatabase();

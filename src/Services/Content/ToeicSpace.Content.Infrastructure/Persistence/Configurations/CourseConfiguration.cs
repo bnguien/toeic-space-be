@@ -38,6 +38,7 @@ public sealed class CourseConfiguration : IEntityTypeConfiguration<Course>
                 items => items.ToList()));
         }
         b.HasIndex(x => new { x.Status, x.UpdatedAt });
+        b.HasIndex(x => new { x.TeacherId, x.UpdatedAt, x.Id });
     }
 
     private static string Serialize(List<string> values) => JsonSerializer.Serialize(values);

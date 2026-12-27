@@ -1,6 +1,6 @@
 # Quản lý người dùng (PBL-16)
 
-Admin quản lý tài khoản của Identity service: xem, tìm kiếm, tạo, sửa, đổi role, khoá/mở khoá, đăng xuất mọi thiết bị, xoá mềm và khôi phục. Tính năng **không thêm cột hay migration**, chỉ dùng bảng `Users` và `UserTokens` hiện có.
+Admin quản lý tài khoản của Identity service: xem, tìm kiếm, tạo, sửa, đổi role, khoá/mở khoá, đăng xuất mọi thiết bị, xoá mềm và khôi phục. Dữ liệu tài khoản vẫn nằm trong `Users` và `UserTokens`. [Nhật ký quản trị](admin-audit.md) dùng bảng riêng `AdminAuditLogs` trong Identity.
 
 ## Dữ liệu và ý nghĩa
 
@@ -40,10 +40,12 @@ Qua gateway: `/identity/api/v1/admin/users`. Lỗi dùng ProblemDetails với `c
 | POST | `/` | `{ fullName, email, phone?, role }` | 201 `{ user, temporaryPassword }` |
 | PUT | `/{id}` | `{ fullName, phone? }` (`phone: null` xoá SĐT) | detail |
 | PUT | `/{id}/role` | `{ role }` | detail |
-| PUT | `/{id}/status` | `{ status: "Active" \| "Suspended" }` | detail |
+| PUT | `/{id}/status` | `{ status: "Active" \| "Suspended", reason?: string }` | detail |
 | POST | `/{id}/sessions/revoke` | | 204 |
 | DELETE | `/{id}` | | 204 (xoá mềm) |
 | POST | `/{id}/restore` | | detail |
+
+Khi khóa tài khoản, Admin có thể nhập `reason` tối đa 500 ký tự. Nhật ký lưu lý do khi trạng thái thực sự chuyển sang `Suspended`.
 
 `role`, `status` là tên enum (không phân biệt hoa thường); giá trị số như `"2"` bị từ chối.
 
@@ -71,4 +73,3 @@ Test: `tests/UnitTests/ToeicSpace.Identity.Application.UnitTests/Users` (SQLite,
 ## Chưa làm
 
 - Email chào mừng kèm mật khẩu tạm và bắt buộc đổi mật khẩu lần đầu (cần thêm cột và luồng FE).
-- Lý do khoá và lịch sử thao tác admin (audit log) — hiện chỉ ghi structured log.

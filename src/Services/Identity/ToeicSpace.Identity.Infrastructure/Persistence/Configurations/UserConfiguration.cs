@@ -57,6 +57,8 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.Version)
             .IsConcurrencyToken();
 
+        builder.HasIndex(user => new { user.Role, user.DeletedAt, user.FullName, user.Id });
+
         builder.HasIndex(user => new
         {
             user.Status,

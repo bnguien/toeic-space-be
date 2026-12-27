@@ -11,6 +11,14 @@ namespace ToeicSpace.Identity.Application.Services;
 /// </summary>
 public static class UserAdministrationRules
 {
+    // Check inside the write transaction. An access token can outlive a role or status change.
+    public static async Task EnsureActiveAdministratorAsync(IUserRepository users, Guid actorId, CancellationToken ct)
+    {
+        var actor = await users.GetByIdAsync(actorId, ct);
+        if (actor is null || !actor.IsEffectiveAdministrator())
+            throw AppException.Forbidden("An active administrator is required.");
+    }
+
     /// <summary>
     /// Administrators change their own account through the profile pages, so a mistake here
     /// cannot lock them out.

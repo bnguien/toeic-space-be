@@ -1,3 +1,6 @@
+using System.Text.Json;
+using ToeicSpace.BuildingBlocks.Messaging.Events;
+using ToeicSpace.BuildingBlocks.Persistence;
 using System.Text;
 using ClosedXML.Excel;
 using MediatR;
@@ -30,20 +33,53 @@ public sealed class EnrollmentImportTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDbContext<ClassroomDbContext>(options => options.UseInMemoryDatabase(database, Root));
+        services.AddScoped<IFacilityRepository, FacilityRepository>();
         services.AddScoped<IClassRepository, ClassRepository>();
         services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
+        services.AddScoped<EnrollmentImportRowProcessor>();
+        services.AddScoped<IEnrollmentImportRowExecutor, ScopedEnrollmentImportRowExecutor>();
         services.AddScoped<IStudentReadRepository, StudentReadRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         if (failFirstSave)
         {
             services.AddSingleton<FailOnceFlag>();
             services.AddScoped<IUnitOfWork>(sp => new FailOnceUnitOfWork(
-                new UnitOfWork(sp.GetRequiredService<ClassroomDbContext>()), sp.GetRequiredService<FailOnceFlag>()));
+                sp.GetRequiredService<ClassroomDbContext>(), sp.GetRequiredService<FailOnceFlag>()));
         }
         services.AddScoped<IEnrollmentImportReader, EnrollmentImportReader>();
         services.AddSingleton(TimeProvider.System);
         services.AddApplicationServices();
         return services.BuildServiceProvider();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Enrollment_batch_stages_only_successful_students_and_one_teacher_notice(bool bulk)
+    {
+        await using var provider = Services(Guid.NewGuid().ToString());
+        var (classId, first, second) = await SeedAsync(provider);
+        var teacher = Guid.NewGuid();
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ClassroomDbContext>();
+        db.ClassInstructors.Add(new ClassInstructor { ClassId = classId, TeacherId = teacher });
+        await db.SaveChangesAsync();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        Guid[] ids = [Guid.NewGuid(), first, first, second];
+        if (bulk)
+            await sender.Send(new BulkEnrollStudentsCommand(ids) { ClassId = classId, AdminId = AdminId });
+        else
+            await sender.Send(new ImportStudentsCommand(classId, AdminId, ids.Select((id, i) =>
+                new EnrollmentImportRow(i + 1, id.ToString(), null)).ToArray()));
+
+        var payloads = await db.Set<LmsOutboxMessage>().Select(x => x.Payload).ToArrayAsync();
+        var messages = payloads.Select(x => JsonSerializer.Deserialize<LmsActivityIntegrationEvent>(x)!).ToArray();
+        Assert.Equal(new[] { first, second }.Order(), (await db.Set<ToeicSpace.BuildingBlocks.NotificationOutbox.PendingNotification>()
+            .Select(x => x.Payload).ToArrayAsync()).Select(x => JsonSerializer.Deserialize<LearningActivityIntegrationEvent>(x)!)
+            .Where(x => x.Activity == "ClassEnrolled").SelectMany(x => x.RecipientIds).Order());
+        var notice = Assert.Single(messages, x => x.Activity == LmsActivity.StudentsJoined);
+        Assert.Equal(teacher, Assert.Single(notice.RecipientIds));
+        Assert.Equal(classId, notice.RelatedEntityId);
     }
 
     [Fact]
@@ -107,7 +143,17 @@ public sealed class EnrollmentImportTests
         Assert.Equal(1, result.ImportedCount);
         Assert.Equal("concurrency_conflict", result.Rows[0].Code);
         Assert.NotNull(result.Rows[1].EnrollmentId);
-        Assert.Single(await scope.ServiceProvider.GetRequiredService<ClassroomDbContext>().ClassEnrollments.ToListAsync());
+        var requestDb = scope.ServiceProvider.GetRequiredService<ClassroomDbContext>();
+        var saveContexts = provider.GetRequiredService<FailOnceFlag>().SaveContexts;
+        Assert.Equal(2, saveContexts.Distinct().Count());
+        Assert.DoesNotContain(requestDb.ContextId.InstanceId, saveContexts);
+
+        await using var verificationScope = provider.CreateAsyncScope();
+        var verificationDb = verificationScope.ServiceProvider.GetRequiredService<ClassroomDbContext>();
+        var saved = Assert.Single(await verificationDb.ClassEnrollments.ToListAsync());
+        Assert.Equal(studentB, saved.StudentId);
+        var savedMessage = Assert.Single(await verificationDb.Set<ToeicSpace.BuildingBlocks.NotificationOutbox.PendingNotification>().ToListAsync());
+        Assert.Equal(studentB, Assert.Single(JsonSerializer.Deserialize<LearningActivityIntegrationEvent>(savedMessage.Payload)!.RecipientIds));
     }
 
     [Fact]
@@ -214,18 +260,19 @@ public sealed class EnrollmentImportTests
 
     private sealed class FailOnceFlag
     {
-        public bool ShouldFail = true;
+        public List<Guid> SaveContexts { get; } = [];
     }
 
-    private sealed class FailOnceUnitOfWork(IUnitOfWork inner, FailOnceFlag flag) : IUnitOfWork
+    private sealed class FailOnceUnitOfWork(ClassroomDbContext db, FailOnceFlag flag) : IUnitOfWork
     {
+        private readonly UnitOfWork inner = new(db);
+
         public Task<int> SaveChangesAsync(CancellationToken ct = default)
         {
-            if (flag.ShouldFail)
-            {
-                flag.ShouldFail = false;
+            flag.SaveContexts.Add(db.ContextId.InstanceId);
+            if (flag.SaveContexts.Count == 1)
                 throw new ClassRuleException("concurrency_conflict", "Simulated database failure.", 409);
-            }
+
             return inner.SaveChangesAsync(ct);
         }
 

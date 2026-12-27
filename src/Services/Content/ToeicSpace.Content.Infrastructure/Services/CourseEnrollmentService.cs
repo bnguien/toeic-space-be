@@ -1,3 +1,4 @@
+using ToeicSpace.BuildingBlocks.NotificationOutbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using ToeicSpace.Content.Application.Common.Pagination;
@@ -86,6 +87,7 @@ public sealed class CourseEnrollmentService(ContentDbContext db, ILessonMediaSto
                 throw new ContentRuleException("course_full", "No course slots are available.", 409);
             var enrollment = new CourseEnrollment { CourseId = courseId, UserId = userId, EnrolledAt = Now };
             db.CourseEnrollments.Add(enrollment);
+            PendingNotification.Queue(db, "CourseEnrolled", courseId, [userId], course.Title, enrollment.Id);
             return enrollment;
         }, ct);
 
@@ -108,6 +110,7 @@ public sealed class CourseEnrollmentService(ContentDbContext db, ILessonMediaSto
                 throw new ContentRuleException("reservation_not_fulfillable", "Course slot was released or is unavailable.", 409);
             var enrollment = new CourseEnrollment { CourseId = courseId, UserId = userId, EnrolledAt = Now };
             db.CourseEnrollments.Add(enrollment);
+            PendingNotification.Queue(db, "CourseEnrolled", courseId, [userId], course.Title, enrollment.Id);
             return enrollment;
         }, ct);
 

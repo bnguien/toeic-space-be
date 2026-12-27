@@ -10,6 +10,8 @@ public sealed class UserListRequest
 
     public bool Deleted { get; init; }
 
+    public bool Compact { get; init; }
+
     public string? Sort { get; init; }
 
     public int Page { get; init; } = 1;
@@ -27,6 +29,8 @@ public sealed record UpdateUserRequest(
     string FullName,
     string? Phone);
 
-public sealed record ChangeUserRoleRequest(string Role);
+public sealed record ChangeUserRoleRequest(string Role, string? ExpectedRole = null);
 
-public sealed record ChangeUserStatusRequest(string Status);
+public sealed record ChangeUserStatusRequest(
+    string Status,
+    [System.ComponentModel.DataAnnotations.MaxLength(500)] string? Reason = null);

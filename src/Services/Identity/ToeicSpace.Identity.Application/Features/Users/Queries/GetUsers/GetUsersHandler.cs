@@ -38,7 +38,8 @@ public sealed class GetUsersHandler
             request.Deleted,
             sort,
             request.Page,
-            request.PageSize);
+            request.PageSize,
+            request.Compact);
 
         var (items, totalCount) = await _userRepository.SearchAsync(criteria, cancellationToken);
 

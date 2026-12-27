@@ -139,7 +139,6 @@ public static class AnalyticsCatalog
     /// <summary>Metrics other services will serve; listed so callers know what is not available yet.</summary>
     public static readonly IReadOnlyList<PlannedAnalyticsMetric> Planned =
     [
-        new("course_lesson_progress", "content", "Tiến độ khoá học / bài học.", V.Teacher),
         new("class_avg_score", "classroom", "Điểm trung bình theo lớp (ghép ClassEnrollment với lượt làm bài Assessment).", V.Teacher),
         new("my_score_trend", "assessment", "Xu hướng điểm của chính học viên (chỉ cho token của học viên đó).", V.Self)
     ];

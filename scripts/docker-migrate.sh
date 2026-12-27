@@ -7,8 +7,10 @@ case "${1:-Assessment}" in
   Assessment|assessment) area=Assessment ;;
   Identity|identity) area=Identity ;;
   Classroom|classroom) area=Classroom ;;
+  Notification|notification) area=Notification ;;
+  Payment|payment) area=Payment ;;
   Content|content) area=Content ;;
-  *) echo 'Usage: docker compose --profile tools run --rm migrations [Assessment|Identity|Classroom|Content]' >&2; exit 2 ;;
+  *) echo 'Usage: docker compose --profile tools run --rm migrations [Assessment|Identity|Classroom|Content|Payment|Notification]' >&2; exit 2 ;;
 esac
 if [[ "$#" -gt 1 ]]; then
   echo 'Only a service name is accepted; this command only updates to the latest migration.' >&2
@@ -17,6 +19,9 @@ fi
 
 project="/work/src/Services/$area/ToeicSpace.$area.Infrastructure"
 startup="/work/src/Services/$area/ToeicSpace.$area.API"
+case "$area" in
+  Payment|Content|Classroom|Notification) startup="$project" ;;
+esac
 context="${area}DbContext"
 connection_key="ConnectionStrings__${area}Database"
 if [[ -z "${!connection_key:-}" ]]; then
