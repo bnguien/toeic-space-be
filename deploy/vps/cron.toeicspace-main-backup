@@ -1,0 +1,4 @@
+# Nightly logical backup of the TOEIC Space (main) databases (14-day retention). Server time is UTC.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+45 3 * * * root /opt/toeicspace-main/backup.sh >> /var/log/toeicspace-main-backup.log 2>&1
