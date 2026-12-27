@@ -18,6 +18,10 @@ public interface IClassroomAnalyticsReader
         IReadOnlyCollection<ClassStatus> classStatuses,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<SessionFact>> GetSessionsAsync(SessionFactFilter filter, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<AttendanceFact>> GetAttendanceAsync(SessionFactFilter filter, CancellationToken cancellationToken);
+
     /// <summary>Class codes keyed by class ID, for the <c>labels</c> of a result.</summary>
     Task<IReadOnlyDictionary<Guid, string>> GetClassCodesAsync(
         IReadOnlyCollection<Guid> classIds,

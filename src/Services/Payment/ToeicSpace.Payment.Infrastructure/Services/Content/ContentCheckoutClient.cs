@@ -1,4 +1,5 @@
 using ToeicSpace.Payment.Application.DTOs.Orders;
+using ToeicSpace.Payment.Application.Interfaces.Services;
 using ToeicSpace.Payment.Domain.Exceptions;
 using System.Net;
 using System.Net.Http.Json;
@@ -7,7 +8,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace ToeicSpace.Payment.Infrastructure.Services.Content;
 
-public sealed class ContentCheckoutClient(HttpClient http, IConfiguration config)
+public sealed class ContentCheckoutClient(HttpClient http, IConfiguration config) : ICourseTitleReader
 {
     private void Authenticate()
     {
@@ -93,6 +94,21 @@ public sealed class ContentCheckoutClient(HttpClient http, IConfiguration config
         using var response = await http.PostAsJsonAsync("api/v1/internal/checkout/fulfill",
             new { courseId, userId, checkoutReference = reference, paidAt, requiresReservation }, ct);
         await EnsureAsync(response, ct);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, string>> GetTitlesAsync(IReadOnlyCollection<Guid> courseIds, CancellationToken ct)
+    {
+        if (courseIds.Count == 0) return new Dictionary<Guid, string>();
+        Authenticate();
+        try
+        {
+            using var response = await http.PostAsJsonAsync("api/v1/internal/checkout/course-titles", courseIds, ct);
+            if (response.IsSuccessStatusCode)
+                return await response.Content.ReadFromJsonAsync<Dictionary<Guid, string>>(cancellationToken: ct) ?? [];
+        }
+        catch (Exception error) when (error is HttpRequestException or JsonException ||
+            (error is TaskCanceledException && !ct.IsCancellationRequested)) { }
+        return new Dictionary<Guid, string>();
     }
 
     private static async Task EnsureAsync(HttpResponseMessage response, CancellationToken ct)

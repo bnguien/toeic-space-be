@@ -26,6 +26,10 @@ public sealed class CourseEnrollmentService(ContentDbContext db, ILessonMediaSto
         return new CheckoutCourseDto(courseId, course.Price, "VND", null, null, owned);
     }
 
+    public async Task<IReadOnlyDictionary<Guid, string>> TitlesAsync(IReadOnlyCollection<Guid> courseIds, CancellationToken ct) =>
+        await db.Courses.AsNoTracking().Where(c => courseIds.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, c => c.Title, ct);
+
     public Task<CheckoutCourseDto> ReserveAsync(Guid courseId, Guid userId, Guid reference, CancellationToken ct) =>
         WithCourseLock(courseId, async course =>
         {

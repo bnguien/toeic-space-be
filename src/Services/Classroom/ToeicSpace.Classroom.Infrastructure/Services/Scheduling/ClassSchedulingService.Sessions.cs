@@ -216,8 +216,9 @@ public sealed partial class ClassSchedulingService
         var total = await query.CountAsync(ct);
         var sessions = await query.OrderBy(x => x.StartAt).ThenBy(x => x.Id)
             .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var names = await NamesAsync(sessions, ct);
         var items = new List<SessionView>(sessions.Count);
-        foreach (var session in sessions) items.Add(await ViewAsync(session, ct));
+        foreach (var session in sessions) items.Add(await ViewAsync(session, names, ct));
         return new PagedResult<SessionView>(items, page, pageSize, total);
     }
 

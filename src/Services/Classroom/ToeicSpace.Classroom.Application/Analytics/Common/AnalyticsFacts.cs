@@ -25,6 +25,26 @@ public sealed record TeacherAssignmentFact(
     Guid TeacherId,
     Guid ClassId);
 
+/// <summary>One class session.</summary>
+public sealed record SessionFact(
+    Guid ClassId,
+    SessionStatus Status,
+    DateTime StartAt);
+
+/// <summary>One attendance record. The student ID is used for distinct counts only.</summary>
+public sealed record AttendanceFact(
+    Guid ClassId,
+    Guid StudentId,
+    AttendanceStatus Status,
+    DateTime SessionStartAt);
+
+/// <param name="StartFrom">Inclusive lower bound of the session <c>StartAt</c>.</param>
+/// <param name="StartToExclusive">Exclusive upper bound of the session <c>StartAt</c>.</param>
+public sealed record SessionFactFilter(
+    DateTime StartFrom,
+    DateTime StartToExclusive,
+    Guid? ClassId = null);
+
 /// <param name="CreatedFrom">Inclusive lower bound of <c>CreatedAt</c>.</param>
 /// <param name="CreatedToExclusive">Exclusive upper bound of <c>CreatedAt</c>.</param>
 /// <param name="StartFrom">Inclusive lower bound of <c>StartDate</c>; classes without a start date are skipped.</param>

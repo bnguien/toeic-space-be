@@ -18,6 +18,8 @@ public static class AnalyticsCatalog
     public const string ClassSizeAvg = "class_size_avg";
     public const string EnrolledLearners = "enrolled_learners";
     public const string TeacherLoad = "teacher_load";
+    public const string SessionCount = "session_count";
+    public const string AbsenceRate = "absence_rate";
 
     public static readonly IReadOnlyList<AnalyticsMetric> Metrics =
     [
@@ -49,7 +51,14 @@ public static class AnalyticsCatalog
         // Teachers: current assignments, never labelled.
         new(TeacherLoad, "Số lớp đang mở (Draft + Active) mỗi giáo viên đang được phân công, nhiều nhất trước. Giáo viên chỉ hiện bằng mã băm 8 ký tự hex.",
             "classes", "teachers", AnalyticsSource.Teachers, [Teacher], [],
-            RequiredDimension: Teacher, Sort: AnalyticsSort.ValueDescending)
+            RequiredDimension: Teacher, Sort: AnalyticsSort.ValueDescending),
+
+        // Sessions: days are Vietnam days, because a timetable is read in local time.
+        new(SessionCount, "Số buổi học theo giờ bắt đầu (ngày Việt Nam), gồm cả buổi đã huỷ; dùng by=status để tách Scheduled / Completed / Cancelled.",
+            "sessions", "sessions", AnalyticsSource.Sessions, [Day, Week, Month, Status, Class], [F.From, F.To, F.ClassId]),
+        new(AbsenceRate, "Tỉ lệ vắng (Absent + Excused) trên tổng lượt điểm danh của các buổi diễn ra trong khoảng (ngày Việt Nam).",
+            "ratio", "records", AnalyticsSource.Attendance, [Week, Month, Class], [F.From, F.To, F.ClassId],
+            Suppressed: true)
     ];
 
     /// <summary>Metrics that need data of another service; listed so callers know they are not available yet.</summary>

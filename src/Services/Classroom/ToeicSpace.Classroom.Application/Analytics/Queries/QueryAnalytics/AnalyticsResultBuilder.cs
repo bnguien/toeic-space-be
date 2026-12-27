@@ -12,7 +12,7 @@ public sealed record AnalyticsSelection(
 public static class AnalyticsResultBuilder
 {
     /// <summary>Units that are plain counts: an empty selection without dimensions reads 0, not null.</summary>
-    private static readonly HashSet<string> CountUnits = ["classes", "enrollments", "learners", "teachers"];
+    private static readonly HashSet<string> CountUnits = ["classes", "enrollments", "learners", "teachers", "sessions"];
 
     /// <summary>
     /// Hides groups with fewer than <see cref="AnalyticsLimits.MinimumLearnersPerGroup"/> distinct learners

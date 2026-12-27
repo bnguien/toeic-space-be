@@ -7,6 +7,7 @@ using ToeicSpace.BuildingBlocks.Auditing;
 using ToeicSpace.BuildingBlocks.Security.Extensions;
 using ToeicSpace.BuildingBlocks.Security.Jwt;
 using ToeicSpace.Identity.API.Assistant;
+using ToeicSpace.Identity.API.Assistant.Actions;
 using ToeicSpace.Identity.API.Middlewares;
 using ToeicSpace.Identity.API.Security;
 using ToeicSpace.Identity.API.Services;
@@ -82,6 +83,10 @@ public static class DependencyInjection
             .SetFallbackPolicy(new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .Build())
+            .AddPolicy(AuthorizationPolicies.TeacherAssistantUse, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireRole("Teacher")
+                .RequireAssertion(context => !context.User.HasClaim(claim => claim.Type == AccessTokenDefaults.ScopeClaim)))
             .AddPolicy(AuthorizationPolicies.AnalyticsReader, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireRole(AuthorizationPolicies.AnalyticsReaderRoles));
@@ -188,6 +193,27 @@ public static class DependencyInjection
             }
 
             client.Timeout = TimeSpan.FromSeconds(30);
+        })
+        // SeasonedAgents (uvicorn) closes idle keep-alive connections after 5 s. Reusing one it has just closed fails
+        // as "response ended prematurely" (seen on a decide POST), so drop pooled connections well before that.
+        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            PooledConnectionIdleTimeout = TimeSpan.FromSeconds(2),
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        });
+
+        var actions = configuration.GetSection(AdminActionOptions.SectionName).Get<AdminActionOptions>() ?? new AdminActionOptions();
+        services.AddSingleton(actions);
+        services.AddSingleton<IAdminActionStore, RedisAdminActionStore>();
+        services.AddScoped<AdminActionService>();
+        services.AddHttpClient<AdminActionApi>(client =>
+        {
+            if (Uri.TryCreate(actions.GatewayBaseUrl?.TrimEnd('/') + "/", UriKind.Absolute, out var gateway))
+            {
+                client.BaseAddress = gateway;
+            }
+
+            client.Timeout = TimeSpan.FromSeconds(20);
         });
     }
 
@@ -209,12 +235,34 @@ public static class DependencyInjection
                         AutoReplenishment = true
                     }));
 
+            options.AddPolicy(RateLimitPolicies.AgentToken, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    $"agent-token:{GetClientIp(httpContext)}",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = RateLimitPolicies.AgentTokenPermitsPerMinute,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+
             options.AddPolicy(RateLimitPolicies.Assistant, httpContext =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     httpContext.User.FindFirst(AccessTokenDefaults.SubjectClaim)?.Value ?? GetClientIp(httpContext),
                     _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 120,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+
+            options.AddPolicy(RateLimitPolicies.TeacherAssistant, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.User.FindFirst(AccessTokenDefaults.SubjectClaim)?.Value ?? GetClientIp(httpContext),
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = RateLimitPolicies.TeacherAssistantPermitsPerMinute,
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0,
                         AutoReplenishment = true
