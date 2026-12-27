@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddDbContext<NotificationDbContext>(options => NotificationDbContext.Configure(options, connection));
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IDeviceTokenRepository, DeviceTokenRepository>();
+        services.AddScoped<IPushQueue, MassTransitPushQueue>();
         AddPushSender(services, config);
         services.AddMessagingBus(config, messaging =>
         {
@@ -33,6 +34,8 @@ public static class DependencyInjection
             messaging.AddConsumer<LearningActivityConsumer>(typeof(LearningActivityConsumerDefinition));
             messaging.AddConsumer<ExamAttemptSubmittedConsumer>(typeof(ExamAttemptSubmittedConsumerDefinition));
             messaging.AddConsumer<ActiveAccountCreatedConsumer>(typeof(ActiveAccountCreatedConsumerDefinition));
+            messaging.AddConsumer<PushNotificationsRequestedConsumer>(typeof(PushNotificationsRequestedConsumerDefinition));
+            messaging.AddConsumer<UserSessionsRevokedConsumer>(typeof(UserSessionsRevokedConsumerDefinition));
         });
         return services;
     }

@@ -1,7 +1,7 @@
 namespace ToeicSpace.Notification.Application.Features.Notifications.Commands.CreateNotification;
 
 public sealed class CreateNotificationHandler(INotificationRepository repository,
-    Services.NotificationDelivery delivery, Services.PushNotificationDelivery push, TimeProvider clock)
+    Services.NotificationDelivery delivery, IPushQueue push, TimeProvider clock)
     : IRequestHandler<CreateNotificationCommand>
 {
     public async Task Handle(CreateNotificationCommand request, CancellationToken cancellationToken)
@@ -25,8 +25,9 @@ public sealed class CreateNotificationHandler(INotificationRepository repository
         }
         finally
         {
-            // A retry skips the recipients stored so far, so they are pushed even when a later one fails.
-            await push.DeliverAsync(created, cancellationToken);
+            // A retry skips the recipients stored so far, so they are queued even when a later one fails
+            // or the request is cancelled. The queue therefore does not take the request's token.
+            await push.EnqueueAsync(created);
         }
     }
 }

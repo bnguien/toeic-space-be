@@ -254,6 +254,24 @@ public sealed class NotificationIntegrationTests
             Assert.Equal((student, token.ToUpperInvariant()), (device.UserId, device.Token));
             await devices.RemoveAsync([device.Token], ct);
             Assert.Empty(await devices.ListAsync([student, teacher], ct));
+
+            // Only the ten most recent devices are kept.
+            var start = DateTime.UtcNow.AddHours(-1);
+            for (var i = 0; i < 12; i++)
+                await devices.RegisterAsync(student, $"{token}-{i}", start.AddMinutes(i), ct);
+            Assert.Equal(Enumerable.Range(2, 10).Select(i => $"{token}-{i}").Order(),
+                (await devices.ListAsync([student], ct)).Select(x => x.Token).Order());
+
+            // Revoked sessions lose their devices; one registered after the revocation stays.
+            await devices.RegisterAsync(teacher, $"{token}-teacher", start, ct);
+            await app.Services.GetRequiredService<IBus>().Publish(
+                new UserSessionsRevokedIntegrationEvent(student) { OccurredOn = start.AddMinutes(10) }, ct);
+            while ((await devices.ListAsync([student], ct)).Count > 1)
+                await Task.Delay(100, ct);
+            Assert.Equal($"{token}-11", Assert.Single(await devices.ListAsync([student], ct)).Token);
+            Assert.Single(await devices.ListAsync([teacher], ct));
+            await devices.RemoveForUserAsync(student, DateTime.UtcNow, ct);
+            await devices.RemoveForUserAsync(teacher, DateTime.UtcNow, ct);
         }
 
         async Task<HttpStatusCode> UnregisterAsync(HttpClient client)

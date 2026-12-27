@@ -1,4 +1,5 @@
 using ToeicSpace.BuildingBlocks.Auditing;
+using ToeicSpace.BuildingBlocks.Messaging.Events;
 using ToeicSpace.Identity.Application.Interfaces.Persistence;
 using ToeicSpace.Identity.Domain.Entities;
 using ToeicSpace.Identity.Domain.Enums;
@@ -54,23 +55,43 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
                 setters => setters.SetProperty(token => token.IsRevoked, true),
                 cancellationToken);
 
-    public Task RevokeAllForUserAsync(
+    public async Task RevokeAllForUserAsync(
         Guid userId,
         CancellationToken cancellationToken,
         Guid? adminActorId = null)
     {
-        Task<int> RevokeAsync() => _dbContext.UserTokens
-            .Where(token => token.UserId == userId
-                && token.Type == TokenType.RefreshToken
-                && !token.IsRevoked)
-            .ExecuteUpdateAsync(
-                setters => setters.SetProperty(token => token.IsRevoked, true),
-                cancellationToken);
+        async Task<int> RevokeAsync()
+        {
+            var revoked = await _dbContext.UserTokens
+                .Where(token => token.UserId == userId
+                    && token.Type == TokenType.RefreshToken
+                    && !token.IsRevoked)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(token => token.IsRevoked, true),
+                    cancellationToken);
+
+            // Announced even when no session was left: devices can outlive the sessions that registered them.
+            _dbContext.EnqueueIntegrationEvent(new UserSessionsRevokedIntegrationEvent(userId));
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return revoked;
+        }
+
+        if (adminActorId is Guid actor)
+        {
+            await AdminAuditEntry.RecordBulkAsync(_dbContext, actor, "User", userId, "RevokeSessions", RevokeAsync, cancellationToken);
+            return;
+        }
 
         // A status/role change already owns its transaction and audit row.
-        return adminActorId is Guid actor
-            ? AdminAuditEntry.RecordBulkAsync(_dbContext, actor, "User", userId, "RevokeSessions", RevokeAsync, cancellationToken)
-            : RevokeAsync();
+        if (_dbContext.Database.CurrentTransaction is not null)
+        {
+            await RevokeAsync();
+            return;
+        }
+
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await RevokeAsync();
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public Task<int> CountActiveSessionsAsync(

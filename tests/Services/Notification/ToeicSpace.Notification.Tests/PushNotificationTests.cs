@@ -4,12 +4,16 @@ using System.Text.Json;
 using FirebaseAdmin;
 using Google.Apis.Auth.OAuth2;
 using Google.Apis.Http;
+using MassTransit;
+using MassTransit.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using ToeicSpace.Notification.Application.DTOs;
 using ToeicSpace.Notification.Application.Interfaces;
 using ToeicSpace.Notification.Application.Models;
 using ToeicSpace.Notification.Application.Services;
 using ToeicSpace.Notification.Domain.Entities;
+using ToeicSpace.Notification.Infrastructure.Consumers;
 using ToeicSpace.Notification.Infrastructure.Services.Push;
 using Xunit;
 
@@ -39,6 +43,35 @@ public sealed class PushNotificationTests
         Assert.Equal(forTeacher.Id.ToString(), sender.Messages[2].Data["notificationId"]);
         Assert.DoesNotContain("navigationPath", sender.Messages[2].Data.Keys);
         Assert.Equal(["phone", "teacher-phone", "stranger"], devices.Rows.Select(x => x.Token));
+    }
+
+    [Fact]
+    public async Task Queued_notifications_reach_the_devices_through_the_push_consumer()
+    {
+        var user = Guid.NewGuid();
+        var notice = Notice(relatedEntityId: Guid.NewGuid(), path: "/my-classes/1");
+        var sender = new RecordingSender();
+        await using var provider = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton<IPushSender>(sender)
+            .AddSingleton<IDeviceTokenRepository>(new RecordingDevices((user, "phone")))
+            .AddScoped<PushNotificationDelivery>()
+            .AddScoped<IPushQueue, MassTransitPushQueue>()
+            .AddMassTransitTestHarness(bus =>
+                bus.AddConsumer<PushNotificationsRequestedConsumer>(typeof(PushNotificationsRequestedConsumerDefinition)))
+            .BuildServiceProvider(true);
+        var harness = provider.GetRequiredService<ITestHarness>();
+        await harness.Start();
+
+        await using (var scope = provider.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<IPushQueue>()
+                .EnqueueAsync(new Dictionary<Guid, NotificationDto> { [user] = notice });
+
+        Assert.True(await harness.Consumed.Any<PushNotificationsRequested>());
+        var message = Assert.Single(sender.Messages);
+        Assert.Equal(("phone", "Tiêu đề"), (message.Token, message.Title));
+        Assert.Equal(notice.Id.ToString(), message.Data["notificationId"]);
+        Assert.Equal("/my-classes/1", message.Data["navigationPath"]);
     }
 
     [Fact]
@@ -85,7 +118,8 @@ public sealed class PushNotificationTests
         var rejected = await sender.SendAsync(
             [Push("phone"), Push("uninstalled"), Push("malformed"), Push("other-project")], default);
 
-        Assert.Equal(["uninstalled", "other-project"], rejected);
+        // A sender mismatch may be our own wrong key, so the token is kept.
+        Assert.Equal(["uninstalled"], rejected);
         using var request = JsonDocument.Parse(handler.Bodies["phone"]);
         var message = request.RootElement.GetProperty("message");
         Assert.Equal("Tiêu đề", message.GetProperty("notification").GetProperty("title").GetString());
@@ -111,6 +145,29 @@ public sealed class PushNotificationTests
         var error = Assert.Throws<InvalidOperationException>(() => FirebaseServiceAccount.Parse(value));
         Assert.Contains(FirebaseServiceAccount.ConfigurationKey, error.Message);
         Assert.DoesNotContain("secret", error.ToString());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_service_account_must_name_its_project(bool hasProject)
+    {
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        var account = new Dictionary<string, string>
+        {
+            ["type"] = "service_account",
+            ["client_email"] = "push@test-project.iam.gserviceaccount.com",
+            ["private_key"] = rsa.ExportPkcs8PrivateKeyPem()
+        };
+        if (hasProject)
+            account["project_id"] = "test-project";
+        var value = Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(account));
+
+        if (hasProject)
+            Assert.NotNull(FirebaseServiceAccount.Parse(value));
+        else
+            Assert.Contains("project_id", Assert.Throws<InvalidOperationException>(
+                () => FirebaseServiceAccount.Parse(value)).Message);
     }
 
     private static NotificationDto Notice(string body = "Nội dung", Guid? relatedEntityId = null, string? path = null) =>
@@ -161,6 +218,8 @@ public sealed class PushNotificationTests
             return Task.CompletedTask;
         }
 
+        public Task RemoveForUserAsync(Guid userId, DateTime registeredUntil, CancellationToken ct) =>
+            throw new NotSupportedException();
         public Task RegisterAsync(Guid userId, string token, DateTime updatedAt, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task UnregisterAsync(Guid userId, string token, CancellationToken ct) => throw new NotSupportedException();

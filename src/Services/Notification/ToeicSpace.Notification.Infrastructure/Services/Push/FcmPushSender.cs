@@ -43,7 +43,8 @@ public sealed class FcmPushSender : IPushSender, IDisposable
             var failures = batch.Zip(result.Responses).Where(pair => !pair.Second.IsSuccess).ToArray();
             rejected.AddRange(failures.Where(pair => IsRejected(pair.Second)).Select(pair => pair.First.Token));
             foreach (var group in failures.GroupBy(pair => pair.Second.Exception?.MessagingErrorCode))
-                _logger.LogWarning("FCM did not deliver {MessageCount} messages: {ErrorCode}", group.Count(), group.Key);
+                _logger.Log(group.Key is MessagingErrorCode.SenderIdMismatch ? LogLevel.Error : LogLevel.Warning,
+                    "FCM did not deliver {MessageCount} messages: {ErrorCode}", group.Count(), group.Key);
         }
 
         return rejected;
@@ -51,9 +52,10 @@ public sealed class FcmPushSender : IPushSender, IDisposable
 
     public void Dispose() => _app.Delete();
 
-    // The app was uninstalled, its token was replaced, or it belongs to another Firebase project.
+    // The app was uninstalled or its token was replaced. A sender mismatch does not count: it is also what every
+    // valid token returns when the service account belongs to the wrong Firebase project.
     private static bool IsRejected(SendResponse response) => response.Exception?.MessagingErrorCode
-        is MessagingErrorCode.Unregistered or MessagingErrorCode.SenderIdMismatch;
+        is MessagingErrorCode.Unregistered;
 
     private static Message ToFcmMessage(PushMessage message) => new()
     {

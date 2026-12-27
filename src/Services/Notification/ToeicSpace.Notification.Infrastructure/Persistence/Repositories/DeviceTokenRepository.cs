@@ -6,7 +6,24 @@ namespace ToeicSpace.Notification.Infrastructure.Persistence.Repositories;
 
 public sealed class DeviceTokenRepository(NotificationDbContext db) : IDeviceTokenRepository
 {
+    // Every push goes to all devices of the user, so an account must not collect tokens without limit.
+    private const int MaxDevicesPerUser = 10;
+
     public async Task RegisterAsync(Guid userId, string token, DateTime updatedAt, CancellationToken ct)
+    {
+        await StoreAsync(userId, token, updatedAt, ct);
+
+        var excess = await db.DeviceTokens.Where(x => x.UserId == userId)
+            .OrderByDescending(x => x.UpdatedAt).ThenByDescending(x => x.Id)
+            .Skip(MaxDevicesPerUser).Select(x => x.Id).ToListAsync(ct);
+        if (excess.Count > 0)
+            await db.DeviceTokens.Where(x => x.UserId == userId && excess.Contains(x.Id)).ExecuteDeleteAsync(ct);
+    }
+
+    public Task RemoveForUserAsync(Guid userId, DateTime registeredUntil, CancellationToken ct) =>
+        db.DeviceTokens.Where(x => x.UserId == userId && x.UpdatedAt <= registeredUntil).ExecuteDeleteAsync(ct);
+
+    private async Task StoreAsync(Guid userId, string token, DateTime updatedAt, CancellationToken ct)
     {
         if (await AssignAsync(userId, token, updatedAt, ct))
             return;
