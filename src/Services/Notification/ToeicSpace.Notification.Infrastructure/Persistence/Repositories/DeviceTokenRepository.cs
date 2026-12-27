@@ -30,6 +30,12 @@ public sealed class DeviceTokenRepository(NotificationDbContext db) : IDeviceTok
     public Task UnregisterAsync(Guid userId, string token, CancellationToken ct) =>
         db.DeviceTokens.Where(x => x.Token == token && x.UserId == userId).ExecuteDeleteAsync(ct);
 
+    public async Task<IReadOnlyList<DeviceToken>> ListAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct) =>
+        await db.DeviceTokens.AsNoTracking().Where(x => userIds.Contains(x.UserId)).ToListAsync(ct);
+
+    public Task RemoveAsync(IReadOnlyCollection<string> tokens, CancellationToken ct) =>
+        db.DeviceTokens.Where(x => tokens.Contains(x.Token)).ExecuteDeleteAsync(ct);
+
     private async Task<bool> AssignAsync(Guid userId, string token, DateTime updatedAt, CancellationToken ct) =>
         await db.DeviceTokens.Where(x => x.Token == token).ExecuteUpdateAsync(updates => updates
             .SetProperty(x => x.UserId, userId)

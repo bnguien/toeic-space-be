@@ -8,4 +8,7 @@ public interface IDeviceTokenRepository
     Task RegisterAsync(Guid userId, string token, DateTime updatedAt, CancellationToken ct);
     /// <summary>Removes the token only while this user still holds it.</summary>
     Task UnregisterAsync(Guid userId, string token, CancellationToken ct);
+    Task<IReadOnlyList<DeviceToken>> ListAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
+    /// <summary>Removes tokens the push provider rejected, whoever holds them.</summary>
+    Task RemoveAsync(IReadOnlyCollection<string> tokens, CancellationToken ct);
 }

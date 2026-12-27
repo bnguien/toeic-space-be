@@ -20,6 +20,7 @@ using ToeicSpace.BuildingBlocks.Pagination;
 using ToeicSpace.BuildingBlocks.Security.Jwt;
 using ToeicSpace.Notification.Application.DTOs;
 using ToeicSpace.Notification.Application.Features.Notifications.Commands.CreateNotification;
+using ToeicSpace.Notification.Application.Interfaces;
 using ToeicSpace.Notification.Infrastructure.Persistence;
 using Xunit;
 
@@ -244,6 +245,16 @@ public sealed class NotificationIntegrationTests
         Assert.Equal(HttpStatusCode.NoContent, await UnregisterAsync(teacherApi));
         Assert.Equal(HttpStatusCode.NoContent, await UnregisterAsync(teacherApi));
         Assert.Empty(await OwnersAsync(token));
+
+        // Sending reads the devices of all recipients and forgets the tokens FCM rejects.
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var devices = scope.ServiceProvider.GetRequiredService<IDeviceTokenRepository>();
+            var device = Assert.Single(await devices.ListAsync([student, teacher], ct));
+            Assert.Equal((student, token.ToUpperInvariant()), (device.UserId, device.Token));
+            await devices.RemoveAsync([device.Token], ct);
+            Assert.Empty(await devices.ListAsync([student, teacher], ct));
+        }
 
         async Task<HttpStatusCode> UnregisterAsync(HttpClient client)
         {

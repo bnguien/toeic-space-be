@@ -5,7 +5,9 @@ using ToeicSpace.BuildingBlocks.Pagination;
 using ToeicSpace.Notification.Application.DTOs;
 using ToeicSpace.Notification.Application.Features.Notifications.Commands.CreateNotification;
 using ToeicSpace.Notification.Application.Interfaces;
+using ToeicSpace.Notification.Application.Models;
 using ToeicSpace.Notification.Application.Services;
+using ToeicSpace.Notification.Domain.Entities;
 using Xunit;
 using NotificationEntity = ToeicSpace.Notification.Domain.Entities.Notification;
 
@@ -68,7 +70,7 @@ public sealed class CreateNotificationTests
         var repository = new RecordingRepository();
         var realtime = new RecordingRealtime(repository, deliveryFails);
         var delivery = new NotificationDelivery(realtime, repository, NullLogger<NotificationDelivery>.Instance);
-        var handler = new CreateNotificationHandler(repository, delivery, TimeProvider.System);
+        var handler = new CreateNotificationHandler(repository, delivery, PushDelivery(new RecordingPush()), TimeProvider.System);
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
         var command = new CreateNotificationCommand([first, second, first], "Tiêu đề", "Nội dung",
@@ -83,6 +85,28 @@ public sealed class CreateNotificationTests
         Assert.Equal(4, repository.Rows.Count);
         Assert.Equal(new[] { first, second, first, first }, realtime.Recipients);
         Assert.All(repository.Rows, row => Assert.Null(row.ReadAt));
+    }
+
+    [Fact]
+    public async Task Pushes_each_stored_notification_once_even_when_a_later_recipient_fails()
+    {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var repository = new RecordingRepository { FailsFor = second };
+        var push = new RecordingPush();
+        var handler = new CreateNotificationHandler(repository, new NotificationDelivery(
+            new RecordingRealtime(repository, false), repository, NullLogger<NotificationDelivery>.Instance),
+            PushDelivery(push), TimeProvider.System);
+        var command = new CreateNotificationCommand([first, second], "Tiêu đề", "Nội dung",
+            "Created", "Tests", Guid.NewGuid(), null, null);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, default));
+        Assert.Equal([first.ToString()], push.Tokens);
+
+        repository.FailsFor = null;
+        await handler.Handle(command, default);
+        await handler.Handle(command, default);
+        Assert.Equal([first.ToString(), second.ToString()], push.Tokens);
     }
 
     [Theory]
@@ -121,7 +145,7 @@ public sealed class CreateNotificationTests
         var repo = new RecordingRepository();
         var realtime = new RecordingRealtime(repo, true);
         var handler = new CreateNotificationHandler(repo, new NotificationDelivery(realtime, repo,
-            NullLogger<NotificationDelivery>.Instance), TimeProvider.System);
+            NullLogger<NotificationDelivery>.Instance), PushDelivery(new RecordingPush()), TimeProvider.System);
         await handler.Handle(command with { RecipientIds = [first] }, default);
         await handler.Handle(command, default);
         await handler.Handle(command, default);
@@ -148,6 +172,28 @@ public sealed class CreateNotificationTests
         Assert.Throws<ArgumentException>(() => LmsActivityConsumer.Map(message with { Post = null }));
     }
 
+    private static PushNotificationDelivery PushDelivery(RecordingPush push) =>
+        new(push, push, NullLogger<PushNotificationDelivery>.Instance);
+
+    // Every user has one device, whose token is the user id.
+    private sealed class RecordingPush : IDeviceTokenRepository, IPushSender
+    {
+        public List<string> Tokens { get; } = [];
+        public bool IsEnabled => true;
+        public Task<IReadOnlyList<DeviceToken>> ListAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<DeviceToken>>(
+                userIds.Select(id => new DeviceToken(id, id.ToString(), DateTime.UtcNow)).ToArray());
+        public Task<IReadOnlyCollection<string>> SendAsync(IReadOnlyCollection<PushMessage> messages, CancellationToken ct)
+        {
+            Tokens.AddRange(messages.Select(x => x.Token));
+            return Task.FromResult<IReadOnlyCollection<string>>([]);
+        }
+        public Task RegisterAsync(Guid userId, string token, DateTime updatedAt, CancellationToken ct) =>
+            throw new NotSupportedException();
+        public Task UnregisterAsync(Guid userId, string token, CancellationToken ct) => throw new NotSupportedException();
+        public Task RemoveAsync(IReadOnlyCollection<string> tokens, CancellationToken ct) => throw new NotSupportedException();
+    }
+
     private sealed class RecordingRealtime(RecordingRepository repository, bool deliveryFails) : INotificationRealtime
     {
         public List<Guid> Recipients { get; } = [];
@@ -166,8 +212,12 @@ public sealed class CreateNotificationTests
     private sealed class RecordingRepository : INotificationRepository
     {
         public List<NotificationEntity> Rows { get; } = [];
+        public Guid? FailsFor { get; set; }
         public Task<bool> TryInsertEventNotificationAsync(NotificationEntity notification, CancellationToken ct)
         {
+            if (notification.RecipientId == FailsFor)
+                throw new InvalidOperationException("Database unavailable.");
+
             if (Rows.Any(x => x.Source == notification.Source && x.SourceEventId == notification.SourceEventId
                 && x.RecipientId == notification.RecipientId && x.Type == notification.Type))
                 return Task.FromResult(false);
