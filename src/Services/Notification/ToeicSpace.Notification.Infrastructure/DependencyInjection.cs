@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddSingleton<AdminAuditProfile, NotificationAuditProfile>();
         services.AddDbContext<NotificationDbContext>(options => NotificationDbContext.Configure(options, connection));
         services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IDeviceTokenRepository, DeviceTokenRepository>();
         services.AddMessagingBus(config, messaging =>
         {
             messaging.AddConsumer<LmsActivityConsumer>(typeof(LmsActivityConsumerDefinition));

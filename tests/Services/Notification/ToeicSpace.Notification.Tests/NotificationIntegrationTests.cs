@@ -30,6 +30,7 @@ public sealed class NotificationIntegrationTests
     private const string DatabaseVariable = "NOTIFICATION_TEST_MYSQL";
     private const string BrokerVariable = "NOTIFICATION_TEST_RABBITMQ_HOST";
     private const string ApiPath = "/api/v1/notifications";
+    private const string DevicesPath = "/api/v1/devices";
 
     [NotificationIntegrationFact]
     public async Task MigratesConsumesConcurrentEventsAndIsolatesRestAndSignalR()
@@ -86,6 +87,8 @@ public sealed class NotificationIntegrationTests
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await anonymous.PostAsync("/hubs/notifications/negotiate", null, ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await studentApi.GetAsync(ApiPath + "?pageSize=0", ct)).StatusCode);
+
+        await VerifyDeviceTokensAsync(app, anonymous, studentApi, teacherApi, student, teacher, ct);
 
         using var studentHub = await ConnectAsync(address, Token(student, "User", signingKey), ct);
         using var secondStudentTab = await ConnectAsync(secondAddress, Token(student, "User", signingKey), ct);
@@ -209,6 +212,54 @@ public sealed class NotificationIntegrationTests
                 using var recovered = await new SignalRMessages(reconnected).ReceiveAsync("NotificationCreated", ct);
                 Assert.Equal("Recovered", recovered.RootElement.GetProperty("arguments")[0].GetProperty("title").GetString());
             }
+        }
+    }
+
+    private static async Task VerifyDeviceTokensAsync(WebApplication app, HttpClient anonymous, HttpClient studentApi,
+        HttpClient teacherApi, Guid student, Guid teacher, CancellationToken ct)
+    {
+        var token = $"{Guid.NewGuid():N}:Token";
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await anonymous.PutAsJsonAsync(DevicesPath, new { token }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await studentApi.PutAsJsonAsync(DevicesPath, new { token = "two words" }, ct)).StatusCode);
+
+        // A device may register several times at once, for example on sign-in and token refresh.
+        var responses = await Task.WhenAll(Enumerable.Range(0, 4)
+            .Select(_ => studentApi.PutAsJsonAsync(DevicesPath, new { token }, ct)));
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.NoContent, response.StatusCode));
+        Assert.Equal([student], await OwnersAsync(token));
+
+        // Tokens that differ only in case belong to different devices.
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await studentApi.PutAsJsonAsync(DevicesPath, new { token = token.ToUpperInvariant() }, ct)).StatusCode);
+        Assert.Equal([student], await OwnersAsync(token));
+
+        // Another account signs in on the same device, then the previous one signs out late.
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await teacherApi.PutAsJsonAsync(DevicesPath, new { token }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, await UnregisterAsync(studentApi));
+        Assert.Equal([teacher], await OwnersAsync(token));
+
+        Assert.Equal(HttpStatusCode.NoContent, await UnregisterAsync(teacherApi));
+        Assert.Equal(HttpStatusCode.NoContent, await UnregisterAsync(teacherApi));
+        Assert.Empty(await OwnersAsync(token));
+
+        async Task<HttpStatusCode> UnregisterAsync(HttpClient client)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Delete, DevicesPath)
+            {
+                Content = JsonContent.Create(new { token })
+            };
+            using var response = await client.SendAsync(request, ct);
+            return response.StatusCode;
+        }
+
+        async Task<Guid[]> OwnersAsync(string value)
+        {
+            await using var scope = app.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<NotificationDbContext>().DeviceTokens
+                .Where(x => x.Token == value).Select(x => x.UserId).ToArrayAsync(ct);
         }
     }
 

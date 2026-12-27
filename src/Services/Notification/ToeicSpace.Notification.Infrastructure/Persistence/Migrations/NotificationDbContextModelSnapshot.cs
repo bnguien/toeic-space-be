@@ -64,11 +64,41 @@ namespace ToeicSpace.Notification.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ActorId", "OccurredAt");
 
-                    b.HasIndex("EntityType", "EntityId", "OccurredAt");
-
                     b.HasIndex("OccurredAt", "Id");
 
-                    b.ToTable("AdminAuditLogs");
+                    b.HasIndex("EntityType", "EntityId", "OccurredAt");
+
+                    b.ToTable("AdminAuditLogs", (string)null);
+                });
+
+            modelBuilder.Entity("ToeicSpace.Notification.Domain.Entities.DeviceToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("varchar(512)")
+                        .UseCollation("ascii_bin");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<string>("Token"), "ascii");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasPrecision(6)
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("DeviceTokens", (string)null);
                 });
 
             modelBuilder.Entity("ToeicSpace.Notification.Domain.Entities.Notification", b =>
