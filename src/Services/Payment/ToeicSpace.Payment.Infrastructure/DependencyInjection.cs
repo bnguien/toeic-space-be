@@ -31,6 +31,8 @@ public static class DependencyInjection
         services.AddScoped<ICouponService, CouponService>();
         services.AddScoped<CouponReservationRepository>();
         services.AddScoped<IPaymentReadRepository, PaymentReadRepository>();
+        services.AddScoped<IAdminOrderReadRepository, AdminOrderReadRepository>();
+        services.AddScoped<IAdminTransactionReadRepository, AdminTransactionReadRepository>();
         services.AddScoped<ICouponReadRepository, CouponReadRepository>();
         services.AddScoped<ISalesAnalyticsRepository, SalesAnalyticsRepository>();
         services.AddScoped<ICourseTitleReader>(provider => provider.GetRequiredService<ContentCheckoutClient>());
