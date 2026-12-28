@@ -94,6 +94,8 @@ Payment:
 - `GET /api/v1/orders/{id}` and `POST /api/v1/orders/{id}/cancel` (owner User).
 - `POST /api/v1/webhooks/sepay` (SePay API Key; no User JWT).
 - `GET /api/v1/admin/payment-reconciliation/transactions` and `/orders` (Admin): review exceptions.
+- `GET /api/v1/admin/orders`, `GET /api/v1/admin/orders/{id}` and `GET /api/v1/admin/transactions`
+  (Admin): read-only lists of every order and bank transaction, described below.
 
 The order's price/coupon snapshot does not change after creation. Full-discount coupons
 complete the order without SePay transactions. Valid paid orders persist `Fulfillment=Pending`
@@ -102,6 +104,24 @@ capacity until Payment confirms or releases it; abandoned reservations are recon
 Late, invalid, underpaid, overpaid, ambiguous and unmatched bank transfers remain in `PaymentTransactions`
 for manual reconciliation. `Fulfillment=NeedsReview` flags paid orders that could not claim a slot.
 No automatic refund is performed.
+
+### Admin order and transaction lists
+
+Both lists return `{page,pageSize,totalCount,items,summary}` (page size 1-100, default 20), newest first.
+`from` (inclusive) and `to` (exclusive) are ISO 8601 UTC instants; every returned date is UTC with a `Z`.
+Unknown status names, `from >= to`, a search over 100 characters or a bad page return 400.
+
+- `/admin/orders?search=&status=&fulfillment=&courseId=&userId=&from=&to=` filters on the creation time.
+  `search` matches the order code, payment reference or coupon code; a GUID also matches the order, user or
+  course ID. `courseTitle` comes from Content and is null when Content cannot answer.
+  `summary` (`total,pending,paid,expired,cancelled,needsReview,revenue`) ignores `status` and `fulfillment`
+  so it can label status tabs; `revenue` is the final amount of paid orders.
+- `/admin/orders/{id}` returns `{order,transactions}`, or 404 `order_not_found`.
+- `/admin/transactions?search=&status=&needsReview=&from=&to=` filters on the bank time, which the webhook
+  converts from Vietnam time to UTC before storing. `search` matches the payment reference, bank reference,
+  transfer memo or linked order code. `needsReview=true` means any status except `Matched`. `summary`
+  (`total,matched,needsReview,amount`) ignores `status` and `needsReview`; `amount` adds up matched transfers.
+  Account numbers are masked to the last four characters.
 
 ## Tests
 
